@@ -1,26 +1,30 @@
 {
   "days": 30,
-  "from": "2026-10-30",
-  "to": "2026-11-28",
+  "from": "2026-10-31",
+  "to": "2026-11-29",
   "games": [
     {
       "game": "mashimashida",
-      "plays": 4
+      "plays": 5
     },
     {
       "game": "alchemerge-defense",
       "plays": 3
     },
     {
+      "game": "keshikasu",
+      "plays": 2
+    },
+    {
       "game": "mogumogu-camera",
       "plays": 2
     },
     {
-      "game": "keshikasu",
-      "plays": 1
+      "game": "smudge",
+      "plays": 2
     },
     {
-      "game": "smudge",
+      "game": "reversi-with-sis",
       "plays": 1
     }
   ]
