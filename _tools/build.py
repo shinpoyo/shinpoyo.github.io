@@ -6,7 +6,7 @@
   - path: 出力先（例：works/mashimashida/ → works/mashimashida/index.html。トップは空）
   - title: ページ名（<title> は「ページ名 | shinpoyo」になる。トップはサイト名のみ）
   - description: 検索結果・共有カードの説明
-  - nav: ヘッダーで強調するメニュー（top / works / about / contact）
+  - nav: ヘッダーで強調するメニュー（top / works / articles / about / contact。blog は別リポジトリなのでここでは使わない）
   - image: 共有カード画像（省略時は assets/img/ogp.jpg）
   - date: 記事の公開日（YYYY-MM-DD）。date があるページは「記事」として一覧に載る
   - summary: 記事一覧に出す1〜2文の紹介
@@ -15,6 +15,8 @@
   - catch: 作品ページ用。「ほかの作品」に出す一言の紹介
   - updated: 作品ページ用。ゲーム本体の最終更新日（YYYY-MM-DD）
   - redirect: 移転先（例：articles/romaji/#n）。本文は使わず、移転先へ移るだけのページを書き出す（sitemap・記事一覧には載らない）
+- 本文に `<!-- BLOG:3 -->` と書くと、ブログ（shinpoyo.com/blog/、別リポジトリ shinpoyo/blog）の新しい記事 3 件に置き換わる
+  （一覧は `_data/blog.json`。GitHub Actions が毎日 `_tools/fetch_blog.py` で取ってくる。ブログの記事は sitemap.xml にも入れる）
 - 本文に `<!-- ARTICLES -->` と書くと記事一覧（新しい順）、`<!-- ARTICLES:3 -->` で最新3件に置き換わる
 - 記事ページは本文の先頭に公開日、末尾にシェアのリンクと「ほかの記事」を自動で付ける
 - 作品ページ（game_url があるページ）は、見出しの下に作った人と最終更新日、本文の途中と末尾に広告枠、末尾にシェアのリンクと「ほかの作品」を自動で付ける
@@ -42,6 +44,7 @@ NAV = [
     ("top", "/", "トップ"),
     ("works", "/works/", "作品"),
     ("articles", "/articles/", "記事"),
+    ("blog", "/blog/", "ブログ"),
     ("about", "/about/", "このサイトについて"),
     ("contact", "/contact/", "お問い合わせ"),
 ]
@@ -85,6 +88,7 @@ HEAD = """<!doctype html>
 FOOT = """<footer class="site-footer"><div class="inner">
   <span>© 2026 shinpoyo. All rights reserved.</span>
   <nav aria-label="フッターメニュー">
+    <a href="/blog/">ブログ</a>
     <a href="/about/">このサイトについて</a>
     <a href="/privacy/">プライバシーポリシー</a>
     <a href="/contact/">お問い合わせ</a>
@@ -115,6 +119,33 @@ def article_list(articles, limit=None):
             f'  <li><time datetime="{d}">{d.replace("-", ".")}</time>'
             f'<span><a href="/{a["path"]}">{html.escape(a["title"])}</a>'
             f'<br><span class="small muted">{html.escape(a.get("summary", ""))}</span></span></li>'
+        )
+    return '<ul class="news">\n' + "\n".join(items) + "\n</ul>"
+
+
+BLOG_FILE = ROOT / "_data" / "blog.json"
+
+
+def load_blog():
+    """ブログの記事（新しい順）。ファイルがなければ空"""
+    try:
+        return json.loads(BLOG_FILE.read_text(encoding="utf-8")).get("posts", [])
+    except (OSError, ValueError):
+        return []
+
+
+def blog_list(posts, limit=None):
+    """記事一覧と同じ形で、ブログの記事を並べる。なければ一覧ごと出さない"""
+    if not posts:
+        return ""
+    items = []
+    for p in posts[:limit]:
+        d = p["date"]
+        href = "/" + p["url"][len(SITE):] if p["url"].startswith(SITE) else p["url"]
+        items.append(
+            f'  <li><time datetime="{d}">{d.replace("-", ".")}</time>'
+            f'<span><a href="{html.escape(href, quote=True)}">{html.escape(p["title"])}</a>'
+            f'<br><span class="small muted">{html.escape(p.get("summary", ""))}</span></span></li>'
         )
     return '<ul class="news">\n' + "\n".join(items) + "\n</ul>"
 
@@ -290,6 +321,7 @@ def expand(body, meta, articles, works=()):
     body = sort_by_plays(body, plays, new_work_ids(works))
     note = plays_note(data)
     body = re.sub(r"\n[ \t]*<!-- PLAYS_NOTE -->", lambda m: m.group(0).replace("<!-- PLAYS_NOTE -->", note) if note else "", body)
+    body = re.sub(r"<!-- BLOG(?::(\d+))? -->", lambda m: blog_list(load_blog(), int(m.group(1)) if m.group(1) else None), body)
     body = re.sub(r"<!-- ARTICLES(?::(\d+))? -->", lambda m: article_list(articles, int(m.group(1)) if m.group(1) else None), body)
     if meta.get("date"):
         d = meta["date"]
@@ -409,6 +441,11 @@ def main():
         out.write_text(render(meta, body, titles, works), encoding="utf-8")
         lastmod[SITE + meta.get("path", "")] = max(meta["modified"], meta.get("date", ""))
         print("wrote", out.relative_to(ROOT))
+    for p in load_blog():
+        if p["url"].startswith(SITE):
+            lastmod[p["url"]] = max(lastmod.get(p["url"], ""), p["date"])
+    if load_blog():
+        lastmod.setdefault(SITE + "blog/", max(p["date"] for p in load_blog()))
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in sorted(lastmod):
         sitemap.append(f"  <url><loc>{u}</loc><lastmod>{lastmod[u]}</lastmod></url>")

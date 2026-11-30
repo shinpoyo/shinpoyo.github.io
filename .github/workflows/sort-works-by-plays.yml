@@ -1,6 +1,7 @@
 # 作品一覧を「遊ばれた回数」の多い順に並べ直す（毎日）
 # 回数は api.shinpoyo.com（shinpoyo/mashimashida の worker/）が数えている。
-# 並びが変わったときだけ、_data/plays.json と書き出し直した HTML を main にコミットする。
+# ついでにブログ（shinpoyo.com/blog/）の記事一覧を取ってきて、トップの「ブログ」欄とサイトマップに反映する。
+# 並びやブログの記事が変わったときだけ、_data/ と書き出し直した HTML・sitemap.xml を main にコミットする。
 name: Sort works by plays
 
 on:
@@ -34,16 +35,26 @@ jobs:
             echo "::warning::api.shinpoyo.com から回数を取れなかったので、並びは変えません"
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: 書き出し直して、並びが変わったらコミット
-        if: steps.fetch.outputs.ok == 'true'
+      - name: ブログの記事一覧を取ってくる
+        id: blog
+        run: |
+          if python3 _tools/fetch_blog.py; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ブログの記事一覧を取れなかったので、ブログ欄は変えません"
+            git checkout -- _data/blog.json 2>/dev/null || true
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 書き出し直して、変わっていたらコミット
+        if: steps.fetch.outputs.ok == 'true' || steps.blog.outputs.ok == 'true'
         run: |
           python3 _tools/build.py > /dev/null
-          if git diff --quiet -- '*.html'; then
-            echo "並びは変わっていません"
+          if git diff --quiet -- '*.html' sitemap.xml _data/blog.json; then
+            echo "並びもブログも変わっていません"
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add _data/plays.json -- '*.html'
-          git commit -m '作品一覧を遊ばれた回数の順に並べ直す（自動）'
+          git add _data/plays.json _data/blog.json sitemap.xml -- '*.html'
+          git commit -m '作品一覧の並びとブログの記事を更新する（自動）'
           git push origin HEAD:main
