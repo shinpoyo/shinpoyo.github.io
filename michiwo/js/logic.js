@@ -1,5 +1,5 @@
 // すれ違い 1 回分の駆け引き（Encounter）と、10 人勝負の進み方（Run）。画面には依存しない
-import { WORLD, SCORE, ACTIONS, TYPES, FIRST_ORDER, RANKS, RANK_OVER } from './data.js';
+import { WORLD, SCORE, ACTIONS, TYPES, FIRST_AVOID, RANKS, RANK_OVER } from './data.js';
 
 export const ACT = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -58,6 +58,12 @@ export class Encounter {
     this.playerV = WORLD.playerSpeed;
     this.done = false;
     this.events = [];
+    this.lastAct = null; // 直前の行動（不思議な人はこれと同じだとマネして終わる）
+    this.usedIds = new Set();
+    this.copyQ = null; // マネ・踊り返しの予約
+    this.npcAct = null; // 相手が今している動き（マネ・踊り返し）
+    this.hyped = false;
+    this.triggerVariety = 0;
   }
 
   get ratio() {
@@ -78,7 +84,12 @@ export class Encounter {
     const A = ACT[id];
     const n = this.uses[id] || 0;
     this.uses[id] = n + 1;
-    this.act = { id, t: 0, dur: A.dur, hab: 0.55 ** n, first: true, noticeMult: null };
+    const variety = [...this.usedIds].filter((x) => x !== id).length; // これより前に使った、ちがう行動の数
+    this.act = { id, t: 0, dur: A.dur, hab: 0.55 ** n, first: true, noticeMult: null, prev: this.lastAct, variety };
+    this.lastAct = id;
+    this.usedIds.add(id);
+    const c = this.T.copies;
+    if (c && (c === 'all' || c.includes(id)) && !this.result) this.copyQ = { id, t: 0.35 };
     this.used.push({ id, d: this.d });
     this.emit('act', { id });
     return true;
@@ -88,6 +99,16 @@ export class Encounter {
     const T = this.T;
     this.t += dt;
     if (this.act) this.tickAction(dt);
+
+    // マネ・踊り返し
+    if (this.copyQ && (this.copyQ.t -= dt) <= 0) {
+      if (!this.result && !this.dodging && this.freezeT <= 0) {
+        this.npcAct = { id: this.copyQ.id, t: 0, dur: ACT[this.copyQ.id].dur };
+        this.emit('copy', { id: this.copyQ.id });
+      }
+      this.copyQ = null;
+    }
+    if (this.npcAct && ((this.npcAct.t += dt) >= this.npcAct.dur || this.dodging || this.result)) this.npcAct = null;
 
     if (!this.result) {
       if (this.block > 0) this.block -= dt;
@@ -206,8 +227,15 @@ export class Encounter {
       this.attention = T.phone.attention;
     }
     this.aware = true;
+    if (T.mimic) m = a.prev === A.id ? 0 : m * (1 + T.mimic.variety * a.variety);
     if (first) {
-      if (a.noticeMult == null) this.emit('react', { id: A.id, kind: this.kindOf(A, m) });
+      if (a.noticeMult == null) this.emit('react', { id: A.id, kind: T.mimic && a.prev === A.id ? 'copied' : this.kindOf(A, m) });
+      if (T.hype && A.id === 'dance' && !this.hyped && this.d > T.hype.d) {
+        this.hyped = true;
+        this.speed *= T.hype.speed;
+        this.need *= T.hype.need;
+        this.emit('hype');
+      }
       if (T.provoke && A.id === 'arms') {
         this.need *= T.provoke;
         this.emit('provoke');
@@ -238,6 +266,7 @@ export class Encounter {
     const A = ACT[trigger];
     this.committed = true;
     this.trigger = trigger;
+    this.triggerVariety = this.act ? this.act.variety : 0;
     this.commitT = this.react;
     let mag = T.dodgeMag;
     if (A && A.startle && !T.silent) mag *= 1.45; // びっくりして大きく避ける
@@ -278,6 +307,7 @@ export class Encounter {
     if (m === 'silent') return this.used.length === 0;
     if (m === 'combo') return this.soundNotice && !!ACT[this.trigger] && ACT[this.trigger].kind === 'look';
     if (m === 'skip') return this.trigger === 'skip' && !this.froze;
+    if (m === 'variety') return !!ACT[this.trigger] && this.triggerVariety >= 2;
     return this.trigger === m;
   }
 
@@ -343,14 +373,26 @@ export class Run {
   }
 }
 
+// 10 人の並び：7 種類を「袋」に入れてシャッフルし、袋が空になったら入れ直す。
+// 1 勝負でいろいろな相手に会え、同じ相手が続くこともない。
+// 1 人目だけは、ふつうの攻め方が通じない相手（強気・不思議な人）を避ける。
 function buildOrder(rng, count) {
   const all = Object.keys(TYPES);
-  const out = FIRST_ORDER.slice(0, count);
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const out = [];
+  let bag = [];
   while (out.length < count) {
-    let t;
-    do t = all[Math.floor(rng() * all.length)];
-    while (t === out[out.length - 1]);
-    out.push(t);
+    if (!bag.length) bag = shuffle(all.slice());
+    const prev = out[out.length - 1];
+    let i = bag.findIndex((t) => t !== prev && !(out.length === 0 && FIRST_AVOID.includes(t)));
+    if (i < 0) i = 0;
+    out.push(bag.splice(i, 1)[0]);
   }
   return out;
 }

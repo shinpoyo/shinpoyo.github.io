@@ -45,13 +45,15 @@ const REACT_EXPR = {
   music: { match: 'happy', strong: 'happy', ok: 'happy', weak: 'neutral', bad: 'neutral' },
   hurry: { match: 'surprised', strong: 'surprised', ok: 'annoyed', weak: 'annoyed', bad: 'annoyed' },
   phone: { match: 'surprised', strong: 'surprised', ok: 'surprised', weak: 'neutral', bad: 'neutral' },
+  dancer: { match: 'happy', strong: 'happy', ok: 'happy', weak: 'neutral', bad: 'neutral' },
+  mimic: { match: 'surprised', strong: 'surprised', ok: 'neutral', weak: 'neutral', bad: 'neutral', copied: 'smug' },
 };
-const POP = { match: ['効いてる！', '#ff8a2a'], strong: ['効いてる！', '#ff8a2a'], weak: ['いまいち…', '#6f7a8a'], bad: ['逆効果！', '#d8262f'] };
-const BASE_EXPR = { timid: 'down', tough: 'neutral', music: 'sing', hurry: 'focus', phone: 'phone' };
+const POP = { match: ['効いてる！', '#ff8a2a'], strong: ['効いてる！', '#ff8a2a'], weak: ['いまいち…', '#6f7a8a'], bad: ['逆効果！', '#d8262f'], copied: ['マネされた', '#6f7a8a'] };
+const BASE_EXPR = { timid: 'down', tough: 'neutral', music: 'sing', hurry: 'focus', phone: 'phone', dancer: 'happy', mimic: 'neutral' };
 const FAIL_SHORT = { bump: 'ぶつかった', brush: '肩が当たった', yield: '譲ってしまった' };
 
 // タイトルの裏で流す自動デモの作戦（[行動, この距離まで来たら]）
-const DEMO = { timid: [['skip', 4.3]], tough: [], music: [['sing', 5.6]], hurry: [['arms', 5.6]], phone: [['noise', 7.5], ['dance', 4.6]] };
+const DEMO = { timid: [['skip', 4.3]], tough: [], music: [['sing', 5.6]], hurry: [['arms', 5.6]], phone: [['noise', 7.5], ['dance', 4.6]], dancer: [['dance', 5.5]], mimic: [['skip', 11], ['noise', 9], ['dance', 6]] };
 
 const stage = $('#stage');
 const hud = $('#hud');
@@ -84,6 +86,7 @@ const G = {
   bot: null,
   later: [],
   toastT: 0,
+  cardT: 0,
   lastDemo: null,
   back: 'title',
 };
@@ -155,7 +158,7 @@ function onEvent(ev, e) {
       sfx(ev.id);
       break;
     case 'react': {
-      scene.say(pick(L.react[ev.id]));
+      scene.say(pick(ev.kind === 'copied' ? L.copied : L.react[ev.id]), e.type === 'mimic' ? 'think' : 'say');
       scene.setExpr(REACT_EXPR[e.type][ev.kind] || 'surprised', 1.3);
       const p = POP[ev.kind];
       if (p) scene.popText(p[0], p[1]);
@@ -174,6 +177,13 @@ function onEvent(ev, e) {
       break;
     case 'unnotice':
       scene.say(pick(L.unnotice), 'think', 1.4);
+      break;
+    case 'copy':
+      if (L.copy && e.type !== 'mimic') scene.say(pick(L.copy), 'say', 1.2);
+      break;
+    case 'hype':
+      later(0.5, e, () => scene.say(pick(L.hype), 'say', 1.5));
+      scene.popText('アガってる！', '#ff8a2a');
       break;
     case 'provoke':
       scene.setExpr('angry', 1.8);
@@ -362,11 +372,20 @@ function showCard(e) {
   $('#cTrait').textContent = T.trait;
   $('#cHint').textContent = T.hint;
   card.hidden = false;
+  card.classList.remove('slim');
+  G.cardT = 3.2;
   card.style.animation = 'none';
   void card.offsetWidth;
   card.style.animation = '';
   ui.dist = '';
   ui.expr = '';
+  measure();
+}
+function setSlim(v) {
+  if (card.classList.contains('slim') === v) return;
+  card.classList.toggle('slim', v);
+  card.setAttribute('aria-expanded', String(!v));
+  ui.expr = ''; // 似顔絵の大きさが変わるので描き直す
   measure();
 }
 function hideCard() {
@@ -472,8 +491,14 @@ function buildUi() {
 
   $('#actList').innerHTML = ACTIONS.map((A, i) => `<li><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[A.id]}</svg></span><span><b>${i + 1}. ${A.name}</b>${A.desc}</span></li>`).join('');
 
+  card.addEventListener('click', () => {
+    G.cardT = 0;
+    setSlim(!card.classList.contains('slim'));
+  });
+
   const tl = $('#typeList');
-  tl.innerHTML = FIRST_ORDER.map((id) => TYPES[id])
+  const order = FIRST_ORDER.concat(Object.keys(TYPES).filter((id) => !FIRST_ORDER.includes(id)));
+  tl.innerHTML = order.map((id) => TYPES[id])
     .map((T) => `<li><button type="button" data-type="${T.id}"><canvas data-type="${T.id}" aria-hidden="true"></canvas><span><b>${T.name}</b><small>${T.trait}｜${T.hint}</small></span></button></li>`)
     .join('');
   tl.addEventListener('click', (ev) => {
@@ -571,6 +596,7 @@ function frame(now) {
     n++;
   }
   if (n >= 14) acc = 0;
+  if (G.cardT > 0 && (G.cardT -= sim) <= 0) setSlim(true);
   if (G.toastT > 0) {
     G.toastT -= sim;
     if (G.toastT <= 0) hideToast();
