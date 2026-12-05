@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sort-works-by-plays
+  group: site-build # 設定を変えたときの書き出し（build-on-settings.yml）と同時に書き込まない
   cancel-in-progress: false
 
 jobs:

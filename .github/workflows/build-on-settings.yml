@@ -1,0 +1,44 @@
+# 管理ページ（/admin/）などで _data/site.json が main に入ったら、ページを書き出し直してコミットする。
+# 掲載ゲームの並び・新作・紹介文・お知らせは _data/site.json から _tools/build.py が組み立てる（docs/site-settings.md）。
+# 設定に誤りがあれば build.py が理由を出して止まり、ページは前のまま残る（GitHub から失敗のメールが届く）。
+name: Build on settings change
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '_data/site.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-build # 毎日の並べ替え（sort-works-by-plays.yml）と同時に書き込まない
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0 # build.py が sitemap の更新日を git の履歴から取るため
+      - name: 書き出し直す
+        run: python3 _tools/build.py
+      - name: 変わっていたらコミット
+        run: |
+          if git diff --quiet -- '*.html' sitemap.xml feed.xml; then
+            echo "ページは変わっていません"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add sitemap.xml feed.xml -- '*.html'
+          git commit -m 'サイトの設定をページに反映する（自動）'
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

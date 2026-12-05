@@ -12,7 +12,7 @@
   - summary: 記事一覧に出す1〜2文の紹介
   - crumb: パンくず（構造化データ）での短い名前（省略時は title の「 — 」より前）
   - game_url / genre / lang: 作品ページ用。遊ぶ URL（例：mashimashida/）・ジャンル・対応言語（例：ja,en）
-  - catch: 作品ページ用。「ほかの作品」に出す一言の紹介
+  - （一言の紹介 catch と新作の期限 new_until は _data/site.json に移した。2026-12-05）
   - updated: 作品ページ用。ゲーム本体の最終更新日（YYYY-MM-DD）
   - redirect: 移転先（例：articles/romaji/#n）。本文は使わず、移転先へ移るだけのページを書き出す（sitemap・記事一覧には載らない）
 - 本文に `<!-- BLOG:3 -->` と書くと、ブログ（shinpoyo.com/blog/、別リポジトリ shinpoyo/blog）の新しい記事 3 件に置き換わる
@@ -25,6 +25,10 @@
 - `data-sort="plays"` を付けた `<ul>`・`<tbody>` は、中の `<li>`・`<tr>` を遊ばれた回数の多い順に並べ替える
   （回数は `_data/plays.json`。GitHub Actions が毎日 api.shinpoyo.com から取ってくる。同じ回数・データなしは書いた順のまま）。
   `<!-- PLAYS_NOTE -->` は「直近30日に遊ばれた回数の多い順」という注記に置き換わる（データがなければ消える）
+- 掲載ゲームの一覧・並び順・新作・紹介文、トップの紹介文とお知らせは `_data/site.json` にまとめてある（管理ページ /admin/ で編集できる。docs/site-settings.md）
+  - `<!-- WORKS:top -->` トップのカード、`<!-- WORKS:categories -->` 作品一覧のジャンル別、`<!-- WORKS:compare -->` 比較表の行、
+    `<!-- NEWS -->` お知らせ、`<!-- TOP_LEAD -->` トップの紹介文に置き換わる。description の `{WORK_NAMES}` は載せている作品名の並び
+  - 並びは「新作（new_until が今日以降）→ sort が plays なら遊ばれた回数の多い順、manual なら works に書いた順」。show が false の作品は一覧・ほかの作品に出さない
 - 「遊ぶ」のリンクや作品ページに埋め込んだゲームが使われると、`/assets/plays.js` が api.shinpoyo.com に1回数えて送る
 - `_` で始まるフォルダは GitHub Pages（Jekyll）で公開されない
 """
@@ -225,9 +229,10 @@ def insert_before_nth_h2(body, n, html_block):
 
 def other_works(meta, works):
     items = []
-    plays, _ = load_plays()
-    for w in sorted(works, key=lambda w: -plays.get(work_id(w), 0)):
-        if w["path"] == meta["path"]:
+    by_id = {work_id(w): w for w in works}
+    for e in ordered_works(load_settings()):
+        w = by_id.get(e["id"])
+        if not w or w["path"] == meta["path"]:
             continue
         items.append(
             f'  <li class="work"><a href="/{w["path"]}"><img src="/{w.get("image", "assets/img/ogp.jpg")}" alt="" width="1280" height="720" loading="lazy"></a>'
@@ -262,9 +267,162 @@ def plays_script(works):
 
 
 def new_work_ids(works, today=None):
-    """紹介ページの new_until:（YYYY-MM-DD）が今日以降の作品 ID。新作は回数が少なくても先頭に出す"""
+    """new_until:（YYYY-MM-DD）が今日以降の作品 ID。新作は回数が少なくても先頭に出す"""
     today = today or date.today().isoformat()
-    return {work_id(w) for w in works if w.get("new_until", "") >= today}
+    return {w["id"] if "id" in w else work_id(w) for w in works if w.get("new_until", "") >= today}
+
+
+# ---- 掲載ゲーム・お知らせの設定（_data/site.json） ----
+
+SETTINGS_FILE = ROOT / "_data" / "site.json"
+_settings = None
+SORT_MODES = ("plays", "manual")
+FORBIDDEN = ("brainfit", "smartbrain")  # 載せない作品（2026-11-26 の方針）
+
+
+def load_settings():
+    global _settings
+    if _settings is None:
+        _settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    return _settings
+
+
+def check_settings(s, work_pages):
+    """設定の誤りを見つけたら、どこが悪いかを書いて止める（壊れたページを公開しないため）"""
+    errors = []
+    if s.get("sort") not in SORT_MODES:
+        errors.append(f'sort は {" / ".join(SORT_MODES)} のどれか（いまは {s.get("sort")!r}）')
+    cats = [c.get("id") for c in s.get("categories", [])]
+    if len(set(cats)) != len(cats):
+        errors.append("categories の id が重なっています")
+    seen = set()
+    for i, w in enumerate(s.get("works", [])):
+        label = f'works[{i}]（{w.get("id") or w.get("name") or "名前なし"}）'
+        if any(f in json.dumps(w, ensure_ascii=False).lower() for f in FORBIDDEN):
+            errors.append(f"{label}: この作品は載せない決まりです")
+        for k in ("id", "name", "catch", "description", "image", "play_url", "category"):
+            if not str(w.get(k, "")).strip():
+                errors.append(f"{label}: {k} が空です")
+        if w.get("id") in seen:
+            errors.append(f"{label}: id が重なっています")
+        seen.add(w.get("id"))
+        if w.get("id") and w["id"] not in work_pages:
+            errors.append(f'{label}: 紹介ページ works/{w["id"]}/ がありません（_src に作品ページを作ってから載せてください）')
+        if w.get("category") and w["category"] not in cats:
+            errors.append(f'{label}: category {w["category"]!r} が categories にありません')
+        if w.get("new_until") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", w["new_until"]):
+            errors.append(f"{label}: new_until は YYYY-MM-DD で書きます")
+        if not str(w.get("play_url", "/")).startswith("/"):
+            errors.append(f"{label}: play_url は / から始めます（例：/keshikasu/）")
+        if w.get("image") and not (ROOT / w["image"]).is_file():
+            errors.append(f'{label}: 画像 {w["image"]} がありません')
+        if not isinstance(w.get("tags", []), list):
+            errors.append(f"{label}: tags はリストで書きます")
+    for i, n in enumerate(s.get("news", [])):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", n.get("date", "")):
+            errors.append(f"news[{i}]: date は YYYY-MM-DD で書きます")
+        if not n.get("html", "").strip():
+            errors.append(f"news[{i}]: 本文が空です")
+    for wid in sorted(set(work_pages) - seen):
+        print(f"注意：作品ページ works/{wid}/ は _data/site.json の works にないので、一覧に出ません")
+    if errors:
+        raise SystemExit("_data/site.json に誤りがあります：\n- " + "\n- ".join(errors))
+
+
+def apply_settings(works, pages):
+    """作品ページの情報に、設定の「一言の紹介」「新作の期限」を重ねる。作品一覧の説明文の作品名を埋める"""
+    s = load_settings()
+    check_settings(s, {work_id(w) for w in works})
+    by_id = {w["id"]: w for w in s["works"]}
+    for w in works:
+        e = by_id.get(work_id(w), {})
+        w["catch"] = e.get("catch", "")
+        w["new_until"] = e.get("new_until", "")
+    names = "、".join(e["name"] for e in s["works"] if e.get("show", True))
+    for _, meta, _ in pages:
+        meta["description"] = meta["description"].replace("{WORK_NAMES}", names)
+
+
+def ordered_works(s, today=None):
+    """一覧に出す作品を、新作 → 回数の多い順（または書いた順）に。show が false のものは除く"""
+    shown = [w for w in s["works"] if w.get("show", True)]
+    new_ids = new_work_ids(shown, today)
+    plays = load_plays()[0] if s.get("sort", "plays") == "plays" else {}
+    return sorted(shown, key=lambda w: (0 if w["id"] in new_ids else 1, -plays.get(w["id"], 0)))
+
+
+def esc(t):
+    return html.escape(str(t), quote=True)
+
+
+def tags_html(w, extra=True):
+    tags = [f'<span class="tag">{esc(t)}</span>' for t in (w.get("tags", []) if extra else [])]
+    if w.get("status"):
+        tags.append(f'<span class="tag wip">{esc(w["status"])}</span>')
+    return f'<div class="tags">{"".join(tags)}</div>' if tags else ""
+
+
+def links_html(w):
+    return (f'<div class="links"><a href="/works/{w["id"]}/">{esc(w.get("guide_label") or "遊び方を見る")}</a>'
+            f'<a href="{esc(w["play_url"])}">{esc(w.get("play_label") or "遊ぶ")}</a></div>')
+
+
+def img_html(w):
+    return f'<img src="/{esc(w["image"])}" alt="{esc(w.get("alt", ""))}" width="1280" height="720" loading="lazy">'
+
+
+def card_top(w):
+    tags = tags_html(w)
+    return (
+        '    <li class="work">\n'
+        f'      <a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
+        '      <div class="body">\n'
+        f'        <h3>{esc(w["name"])}</h3>\n'
+        + (f"        {tags}\n" if tags else "")
+        + f'        <p>{esc(w["description"])}</p>\n'
+        f"        {links_html(w)}\n"
+        "      </div>\n"
+        "    </li>"
+    )
+
+
+def card_list(w):
+    return (f'    <li class="work"><a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
+            f'      <div class="body"><h3>{esc(w["name"])}</h3>{tags_html(w, extra=False)}<p>{esc(w["catch"])}</p>{links_html(w)}</div></li>')
+
+
+def works_ul(items, card, new_ids):
+    return '<ul class="works">\n' + "\n".join("    " + mark_new(card(w).lstrip(), new_ids) for w in items) + "\n  </ul>"
+
+
+def expand_settings(body):
+    """設定から作る部分（作品のカード・比較表・お知らせ・トップの紹介文）を埋める"""
+    if "<!-- " not in body:
+        return body
+    s = load_settings()
+    items = ordered_works(s)
+    new_ids = new_work_ids(items)
+    body = body.replace("<!-- TOP_LEAD -->", esc(s.get("top_lead", "")))
+    body = body.replace("<!-- WORKS:top -->", works_ul(items, card_top, new_ids))
+    sections = []
+    for c in s.get("categories", []):
+        in_cat = [w for w in items if w["category"] == c["id"]]
+        if in_cat:
+            note = f'\n  <p class="small muted">{esc(c["note"])}</p>' if c.get("note") else ""
+            sections.append(f'  <h2>{esc(c["name"])}</h2>{note}\n  ' + works_ul(in_cat, card_list, new_ids))
+    body = body.replace("  <!-- WORKS:categories -->", "\n\n".join(sections))
+    rows = []
+    for w in items:
+        status = f'（{esc(w["status"])}）' if w.get("status") else ""
+        rows.append(f'        <tr><td><a href="/works/{w["id"]}/">{esc(w["name"])}</a>{status}</td>'
+                    f'<td>{esc(w.get("genre", ""))}</td><td>{esc(w.get("device", ""))}</td><td>{esc(w.get("save", ""))}</td></tr>')
+    body = body.replace("<!-- WORKS:compare -->", "\n".join(rows))
+    news = []
+    for n in sorted(s.get("news", []), key=lambda n: n["date"], reverse=True):  # 同じ日付は書いた順
+        d = n["date"]
+        news.append(f'    <li><time datetime="{d}">{d.replace("-", ".")}</time><span>{n["html"]}</span></li>')
+    body = body.replace("<!-- NEWS -->", '<ul class="news">\n' + "\n".join(news) + "\n  </ul>")
+    return body
 
 
 NEW_TAG = '<span class="tag new">新作</span>'
@@ -311,13 +469,14 @@ def sort_by_plays(body, plays, new_ids=frozenset()):
 
 
 def plays_note(data):
-    if not data or not data.get("games"):
+    if not data or not data.get("games") or load_settings().get("sort") == "manual":
         return ""
     return '<p class="small muted">直近30日に遊ばれた回数の多い順に並べています。</p>'
 
 
 def expand(body, meta, articles, works=()):
     plays, data = load_plays()
+    body = expand_settings(body)
     body = sort_by_plays(body, plays, new_work_ids(works))
     note = plays_note(data)
     body = re.sub(r"\n[ \t]*<!-- PLAYS_NOTE -->", lambda m: m.group(0).replace("<!-- PLAYS_NOTE -->", note) if note else "", body)
@@ -434,6 +593,7 @@ def main():
     titles = {m.get("path", ""): crumb_name(m) for _, m, _ in pages}
     articles = sorted((m for _, m, _ in pages if m.get("date")), key=lambda m: (m["date"], m["path"]), reverse=True)
     works = [m for _, m, _ in pages if m.get("game_url")]
+    apply_settings(works, pages)
     for src, meta, body in pages:
         body = expand(body, meta, articles, works)
         out = ROOT / meta.get("path", "") / "index.html"
