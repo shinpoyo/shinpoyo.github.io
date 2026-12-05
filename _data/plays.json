@@ -1,7 +1,7 @@
 {
   "days": 30,
-  "from": "2026-11-05",
-  "to": "2026-12-04",
+  "from": "2026-11-06",
+  "to": "2026-12-05",
   "games": [
     {
       "game": "mashimashida",
@@ -9,7 +9,7 @@
     },
     {
       "game": "keshikasu",
-      "plays": 7
+      "plays": 8
     },
     {
       "game": "alchemerge-defense",
@@ -24,11 +24,11 @@
       "plays": 3
     },
     {
-      "game": "reversi-with-sis",
-      "plays": 2
+      "game": "tsumekomi",
+      "plays": 3
     },
     {
-      "game": "tsumekomi",
+      "game": "reversi-with-sis",
       "plays": 2
     },
     {
