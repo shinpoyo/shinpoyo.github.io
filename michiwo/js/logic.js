@@ -1,5 +1,5 @@
 // すれ違い 1 回分の駆け引き（Encounter）と、10 人勝負の進み方（Run）。画面には依存しない
-import { WORLD, SCORE, ACTIONS, TYPES, FIRST_ORDER, RANKS, RANK_OVER } from './data.js';
+import { WORLD, SCORE, ACTIONS, TYPES, FIRST_AVOID, RANKS, RANK_OVER } from './data.js';
 
 export const ACT = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -373,14 +373,26 @@ export class Run {
   }
 }
 
+// 10 人の並び：7 種類を「袋」に入れてシャッフルし、袋が空になったら入れ直す。
+// 1 勝負でいろいろな相手に会え、同じ相手が続くこともない。
+// 1 人目だけは、ふつうの攻め方が通じない相手（強気・不思議な人）を避ける。
 function buildOrder(rng, count) {
   const all = Object.keys(TYPES);
-  const out = FIRST_ORDER.slice(0, count);
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const out = [];
+  let bag = [];
   while (out.length < count) {
-    let t;
-    do t = all[Math.floor(rng() * all.length)];
-    while (t === out[out.length - 1]);
-    out.push(t);
+    if (!bag.length) bag = shuffle(all.slice());
+    const prev = out[out.length - 1];
+    let i = bag.findIndex((t) => t !== prev && !(out.length === 0 && FIRST_AVOID.includes(t)));
+    if (i < 0) i = 0;
+    out.push(bag.splice(i, 1)[0]);
   }
   return out;
 }

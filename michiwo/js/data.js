@@ -99,7 +99,10 @@ export const TYPES = {
 };
 
 // ステージの最初の 5 人（あとはランダム）
+// 練習モードの一覧の並び
 export const FIRST_ORDER = ['timid', 'music', 'hurry', 'phone', 'tough'];
+// 10 人勝負の 1 人目には出さない相手（ふつうの攻め方が通じない）
+export const FIRST_AVOID = ['tough', 'mimic'];
 
 export const PLAYER_LOOK = { skin: '#f1c8a3', hair: '#2a211d', hairStyle: 'short', outfit: 'hoodie', top: '#ff7a1a', bottom: '#2b3350', shoe: '#f4f1ea', backText: '直進' };
 
