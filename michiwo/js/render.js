@@ -169,6 +169,36 @@ function torsoDetail(ctx, L, shY, hipY, b, lw, back, k) {
       ctx.stroke();
       break;
     }
+    case 'stripe': {
+      ctx.save();
+      rrPath(ctx, -w, shY - 0.04, 2 * w, hipY - shY + 0.12, 0.11);
+      ctx.clip();
+      ctx.fillStyle = L.stripe;
+      for (let y = shY + 0.04; y < hipY + 0.1; y += 0.12) ctx.fillRect(-w - 0.05, y, 2 * w + 0.1, 0.055);
+      ctx.restore();
+      rrPath(ctx, -w, shY - 0.04, 2 * w, hipY - shY + 0.12, 0.11);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = OUT;
+      ctx.stroke();
+      // 白い手袋の代わりの、赤いスカーフ
+      poly(ctx, [[-0.12, shY - 0.03], [0.12, shY - 0.03], [0, shY + 0.1]]);
+      ctx.closePath();
+      ctx.fillStyle = '#d8262f';
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'jersey': {
+      for (const sx of [-1, 1]) rr(ctx, sx * w * 0.78 - 0.025, shY, 0.05, hipY - shY + 0.04, 0.02, '#ffffff');
+      ctx.beginPath();
+      ctx.moveTo(0, shY - 0.03);
+      ctx.lineTo(0, hipY + 0.06);
+      ctx.lineWidth = 0.02;
+      ctx.strokeStyle = shade(L.top, -0.4);
+      ctx.stroke();
+      rr(ctx, -0.11, shY - 0.07, 0.22, 0.07, 0.03, shade(L.top, -0.2), lw);
+      break;
+    }
     default: {
       // パーカー
       ctx.beginPath();
@@ -250,6 +280,24 @@ function hairFront(ctx, L, hy, R, lw) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      break;
+    }
+    case 'afro': {
+      ctx.beginPath();
+      ctx.arc(0, hy, R + 0.05, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.quadraticCurveTo(0, hy - 0.12, -R * 0.95, hy - 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'beret': {
+      ctx.beginPath();
+      ctx.ellipse(-0.03, hy - R + 0.04, R + 0.1, 0.11, -0.12, 0, TAU);
+      ctx.fillStyle = L.hat;
+      ctx.fill();
+      ctx.stroke();
+      rr(ctx, -0.04, hy - R - 0.1, 0.05, 0.06, 0.02, L.hat, lw);
       break;
     }
     case 'bob': {
@@ -528,6 +576,7 @@ export function person(ctx, sx, sy, k, L, P) {
     rr(ctx, px - 0.045, py - 0.085, 0.09, 0.14, 0.012, '#8fd8ff');
   }
   // 頭
+  if (!back && L.hairStyle === 'afro') oval(ctx, 0, hy - 0.1, R + 0.2, R + 0.15, L.hair, lw);
   if (!back && L.hairStyle === 'bob') rr(ctx, -R - 0.06, hy - 0.08, 2 * R + 0.12, R + 0.27, 0.12, L.hair, lw);
   for (const s of [-1, 1]) oval(ctx, s * (R - 0.01), hy + 0.04, 0.06, 0.075, L.skin, lw);
   if (back) {
@@ -541,6 +590,18 @@ export function person(ctx, sx, sy, k, L, P) {
     oval(ctx, 0, hy, R, R * 0.97, L.skin, lw);
     hairFront(ctx, L, hy, R, lw);
     faceFeatures(ctx, L, P.expr || 'neutral', hy, R, lw);
+    if (L.mime) {
+      ctx.strokeStyle = OUT;
+      ctx.lineWidth = 0.02;
+      ctx.beginPath();
+      for (const s of [-1, 1]) {
+        ctx.moveTo(s * 0.1, hy - 0.11);
+        ctx.lineTo(s * 0.1, hy - 0.05);
+        ctx.moveTo(s * 0.1, hy + 0.06);
+        ctx.lineTo(s * 0.1, hy + 0.11);
+      }
+      ctx.stroke();
+    }
     if (L.headphones) {
       ctx.beginPath();
       ctx.arc(0, hy - 0.02, R + 0.09, Math.PI * 1.08, Math.PI * 1.92);
@@ -618,6 +679,53 @@ class Street {
       this.R = this.R.filter(keep);
       this.props = this.props.filter(keep);
     }
+  }
+}
+
+// 行動中のポーズ（自分にも、マネする相手にも使う）
+function actPose(P, id, u, dur) {
+  switch (id) {
+    case 'skip': {
+      const v = u / dur;
+      P.bounce = Math.abs(Math.sin(v * Math.PI * 2)) * 0.28;
+      const left = v % 0.5 < 0.25;
+      P.liftL = left ? 0.22 : 0;
+      P.liftR = left ? 0 : 0.22;
+      P.armL = left ? [1.0, 1.5] : [0.3, 0.2];
+      P.armR = left ? [0.3, 0.2] : [1.0, 1.5];
+      break;
+    }
+    case 'dance': {
+      const beat = Math.floor(u / 0.32) % 2;
+      P.armL = beat ? [2.5, 2.75] : [0.5, 0.3];
+      P.armR = beat ? [0.5, 0.3] : [2.5, 2.75];
+      P.tilt = Math.sin(u * 9.8) * 0.13;
+      P.bounce = Math.abs(Math.sin(u * 9.8)) * 0.06;
+      P.spread = 1.5;
+      P.liftL = P.liftR = 0;
+      break;
+    }
+    case 'arms': {
+      const o = (clamp(u / 0.14, 0, 1) * Math.PI) / 2;
+      P.armL = [o, o];
+      P.armR = [o, o];
+      P.spread = 1.6;
+      P.liftL = P.liftR = 0;
+      P.bounce = u < 0.2 ? Math.sin((u / 0.2) * Math.PI) * 0.06 : 0;
+      break;
+    }
+    case 'sing':
+      P.armR = [0.55, -2.6];
+      P.armL = [1.3 + Math.sin(u * 3) * 0.2, 1.7];
+      P.tilt = Math.sin(u * 2.6) * 0.05;
+      break;
+    case 'noise':
+      P.jx = Math.sin(u * 80) * 0.012;
+      P.armL = [0.45, -1.9];
+      P.armR = [0.45, -1.9];
+      P.bounce = 0;
+      P.liftL = P.liftR = 0;
+      break;
   }
 }
 
@@ -1129,14 +1237,15 @@ export class Scene {
       if (e.failType === 'yield') return id === 'phone' ? 'phone' : id === 'timid' ? 'happy' : 'smug';
       return e.post < 1.4 ? 'dizzy' : 'annoyed';
     }
-    if (e.result === 'success') return { timid: 'scared', tough: 'annoyed', music: 'happy', hurry: 'focus', phone: 'surprised' }[id];
+    if (e.result === 'success') return { timid: 'scared', tough: 'annoyed', music: 'happy', hurry: 'focus', phone: 'surprised', dancer: 'happy', mimic: 'surprised' }[id];
     if (e.freezeT > 0) return 'frozen';
-    if (e.dodging) return { timid: 'scared', tough: 'annoyed', music: 'sing', hurry: 'focus', phone: 'surprised' }[id];
+    if (e.dodging) return { timid: 'scared', tough: 'annoyed', music: 'sing', hurry: 'focus', phone: 'surprised', dancer: 'sing', mimic: 'surprised' }[id];
     if (id === 'phone') return e.distracted ? 'phone' : 'neutral';
     if (id === 'tough') return e.ratio > 0.35 ? 'sweat' : 'neutral';
     if (id === 'timid') return e.aware ? 'sweat' : 'down';
     if (id === 'hurry') return 'focus';
     if (id === 'music') return 'sing';
+    if (id === 'dancer') return e.npcAct ? 'sing' : 'happy';
     return 'neutral';
   }
 
@@ -1165,11 +1274,16 @@ export class Scene {
       P.bounce = Math.abs(s) * 0.035;
     } else if (id === 'music') {
       P.headBob = Math.sin(this.t * 7) * 0.012;
+    } else if (id === 'dancer') {
+      P.tilt = Math.sin(this.t * 8) * 0.06;
+      P.armL = [0.5 + s * 0.3, 1.2];
+      P.armR = [0.5 - s * 0.3, 1.2];
     } else if (id === 'phone') {
       const low = !e.distracted || !!e.result;
       P.armL = low ? [0.2, -1.1] : [0.25, -2.3];
       P.armR = P.armL.slice();
     }
+    if (e.npcAct && !e.dodging && !e.result && e.freezeT <= 0) actPose(P, e.npcAct.id, e.npcAct.t, e.npcAct.dur);
     if (e.freezeT > 0) {
       P.liftL = P.liftR = 0;
       P.bounce = 0;
@@ -1203,52 +1317,7 @@ export class Scene {
       bounce: Math.abs(s) * 0.022,
     };
     const a = e && e.act;
-    if (a) {
-      const u = a.t;
-      switch (a.id) {
-        case 'skip': {
-          const v = u / a.dur;
-          P.bounce = Math.abs(Math.sin(v * Math.PI * 2)) * 0.28;
-          const left = v % 0.5 < 0.25;
-          P.liftL = left ? 0.22 : 0;
-          P.liftR = left ? 0 : 0.22;
-          P.armL = left ? [1.0, 1.5] : [0.3, 0.2];
-          P.armR = left ? [0.3, 0.2] : [1.0, 1.5];
-          break;
-        }
-        case 'dance': {
-          const beat = Math.floor(u / 0.32) % 2;
-          P.armL = beat ? [2.5, 2.75] : [0.5, 0.3];
-          P.armR = beat ? [0.5, 0.3] : [2.5, 2.75];
-          P.tilt = Math.sin(u * 9.8) * 0.13;
-          P.bounce = Math.abs(Math.sin(u * 9.8)) * 0.06;
-          P.spread = 1.5;
-          P.liftL = P.liftR = 0;
-          break;
-        }
-        case 'arms': {
-          const o = (clamp(u / 0.14, 0, 1) * Math.PI) / 2;
-          P.armL = [o, o];
-          P.armR = [o, o];
-          P.spread = 1.6;
-          P.liftL = P.liftR = 0;
-          P.bounce = u < 0.2 ? Math.sin((u / 0.2) * Math.PI) * 0.06 : 0;
-          break;
-        }
-        case 'sing':
-          P.armR = [0.55, -2.6];
-          P.armL = [1.3 + Math.sin(u * 3) * 0.2, 1.7];
-          P.tilt = Math.sin(u * 2.6) * 0.05;
-          break;
-        case 'noise':
-          P.jx = Math.sin(u * 80) * 0.012;
-          P.armL = [0.45, -1.9];
-          P.armR = [0.45, -1.9];
-          P.bounce = 0;
-          P.liftL = P.liftR = 0;
-          break;
-      }
-    }
+    if (a) actPose(P, a.id, a.t, a.dur);
     if (e && e.result === 'fail') {
       if (e.failType === 'yield' && Math.abs(e.px) > 0.05) {
         P.tilt = e.yieldSide * 0.1;
@@ -1374,6 +1443,13 @@ export class Scene {
         const a = this.t * 5 + (i * TAU) / 3;
         this.star(ns.sx + Math.cos(a) * ns.k * 0.35, ns.top + 0.25 * ns.k + Math.sin(a) * ns.k * 0.1, 6);
       }
+    }
+    if (e && e.npcAct && ns && ns.Z > 1.6) {
+      ctx.save();
+      ctx.translate(ns.sx + ns.k * 0.75, ns.top + ns.k * 0.5);
+      ctx.rotate(0.12);
+      outlined(ctx, SFX[e.npcAct.id], 0, 0, 15, ACT_COLOR[e.npcAct.id], OUT);
+      ctx.restore();
     }
     // 行動の効果音の文字
     if (e && e.act && ps) {

@@ -76,10 +76,33 @@ export const TYPES = {
     match: 'combo', matchLabel: '気づかせてから驚かせた',
     look: { skin: '#f4d4b8', hair: '#5b3c2c', hairStyle: 'bob', outfit: 'hoodie', top: '#9fb0c2', bottom: '#3b4252', shoe: '#e9e2d0', phone: true },
   },
+  dancer: {
+    id: 'dancer', trait: 'ダンス好き', name: 'ノリノリのダンサー',
+    hint: '体が勝手にリズムをとっている。踊りには目がない。',
+    speed: 1.1, r: 0.27, react: 0.2, dodgeSpeed: 3.0, dodgeMag: 1.3,
+    mult: { skip: 1.1, dance: 2.1, arms: 0.35, sing: 0.8, noise: 0.5 },
+    copies: ['dance'], // 踊るとすぐ踊り返してくる
+    hype: { d: 7, speed: 1.3, need: 1.6 }, // 遠くで踊ると、盛り上がって早足になり、もっと見たがる
+    match: 'dance', matchLabel: 'ダンスバトル',
+    look: { skin: '#e2a77e', hair: '#2a1d18', hairStyle: 'afro', outfit: 'jersey', top: '#f0b323', bottom: '#2b2f3d', shoe: '#ffffff' },
+  },
+  mimic: {
+    id: 'mimic', trait: '不思議な人', name: 'パントマイムの人',
+    hint: 'こちらの動きをじっと見ている。マネが得意らしい。',
+    speed: 0.95, r: 0.26, react: 0.25, dodgeSpeed: 2.6, dodgeMag: 1.05,
+    mult: { skip: 0.55, dance: 0.55, arms: 0.55, sing: 0.55, noise: 0.55 },
+    copies: 'all', // 何でもマネしてくる
+    mimic: { variety: 0.6 }, // 同じ行動を続けるとマネされて効かない。ちがう行動を重ねるほど効く
+    match: 'variety', matchLabel: 'マネしきれない',
+    look: { skin: '#f7f4ef', hair: '#1c1b22', hairStyle: 'beret', hat: '#1c1b22', outfit: 'stripe', top: '#ffffff', stripe: '#1c1b22', bottom: '#1c1b22', shoe: '#1c1b22', mime: true },
+  },
 };
 
 // ステージの最初の 5 人（あとはランダム）
+// 練習モードの一覧の並び
 export const FIRST_ORDER = ['timid', 'music', 'hurry', 'phone', 'tough'];
+// 10 人勝負の 1 人目には出さない相手（ふつうの攻め方が通じない）
+export const FIRST_AVOID = ['tough', 'mimic'];
 
 export const PLAYER_LOOK = { skin: '#f1c8a3', hair: '#2a211d', hairStyle: 'short', outfit: 'hoodie', top: '#ff7a1a', bottom: '#2b3350', shoe: '#f4f1ea', backText: '直進' };
 
@@ -161,6 +184,39 @@ export const LINES = {
     brush: ['あ、すいません…'],
     yield: ['（ポチポチ…）'],
   },
+};
+
+LINES.dancer = {
+  react: {
+    skip: ['お、いいステップ', 'リズムあるじゃん'],
+    dance: ['キタキタ〜！', 'ダンスバトルだ！', 'やるじゃん！'],
+    arms: ['…それ振り付け？', '？'],
+    sing: ['歌もいいけど…', 'ノれる曲だね'],
+    noise: ['なにそのビート…', '？？'],
+  },
+  hype: ['うおお、アガってきた！', 'もっと来いよ！'],
+  copy: ['（踊り返す）', 'こうだ！'],
+  dodge: ['ターン！', 'くるっと♪'],
+  pass: ['（いいバトルだった…）', '♪〜'],
+  bump: ['イテッ！'],
+  brush: ['おっとと！'],
+  yield: ['サンキュー！', 'イェイ♪'],
+};
+LINES.mimic = {
+  react: {
+    skip: ['（スキップ…）', '（じっ…）'],
+    dance: ['（おどる…）', '（なるほど…）'],
+    arms: ['（両手…）', '（ふむ…）'],
+    sing: ['（くちパク…）', '（……♪）'],
+    noise: ['（音のマネ…）', '（ポ、ポワ…）'],
+  },
+  copied: ['（同じ動きでマネされた）', '（完ぺきにマネされた）'],
+  copy: ['（マネしている）'],
+  dodge: ['（お手上げのポーズ）', '（見えないカベにぶつかった）'],
+  pass: ['（……）', '（礼）'],
+  bump: ['（見えないカベのフリ）'],
+  brush: ['（よろめくマネ）'],
+  yield: ['（どうぞのポーズ）'],
 };
 
 export const FAIL_TEXT = {
