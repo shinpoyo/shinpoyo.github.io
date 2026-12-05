@@ -1,0 +1,394 @@
+{
+  "_readme": "shinpoyo.com の掲載ゲーム・お知らせの設定。/admin/ の管理ページか、このファイルを直接直して main に入れると、GitHub Actions が _tools/build.py でページを書き出し直す。項目の意味は docs/site-settings.md",
+  "sort": "plays",
+  "top_lead": "個人でつくっているブラウザゲームとアプリの置き場です。どれも登録なし・無料で、ブラウザを開けばすぐに遊べます。遊んだ記録は、あなたの端末の中にだけ保存されます。",
+  "categories": [
+    {
+      "id": "typing",
+      "name": "タイピング",
+      "note": "キーボードで打って遊ぶゲーム。"
+    },
+    {
+      "id": "puzzle",
+      "name": "パズル・クイズ",
+      "note": "考えて、見破って、解くゲーム。"
+    },
+    {
+      "id": "table",
+      "name": "テーブルゲーム",
+      "note": "盤を使ったゲーム。"
+    },
+    {
+      "id": "action",
+      "name": "アクション",
+      "note": "タイミングと反射神経で遊ぶゲーム。"
+    },
+    {
+      "id": "strategy",
+      "name": "ストラテジー",
+      "note": "組み合わせと置き場所を考えて戦うゲーム。"
+    },
+    {
+      "id": "idle",
+      "name": "放置・育成",
+      "note": "少しずつ育てて、集めるゲーム。"
+    },
+    {
+      "id": "kids",
+      "name": "子ども向け",
+      "note": "小さな子どもと一緒に使うアプリ。"
+    }
+  ],
+  "works": [
+    {
+      "id": "mashimashida",
+      "name": "マシマシ打",
+      "show": true,
+      "category": "typing",
+      "status": "",
+      "new_until": "",
+      "catch": "山盛りラーメンの「コール」を、ローマ字で即答するタイピングゲーム。",
+      "description": "山盛りラーメン店の「コール」だけで戦うタイピングゲーム。店主の「ニンニク入れますか？」に、制限時間内にローマ字で即答します。",
+      "tags": [
+        "タイピング",
+        "PC・キーボード"
+      ],
+      "image": "assets/img/mashimashida.jpg",
+      "alt": "マシマシ打のプレイ画面。コール『ヤサイ ニンニクマシ アブラマシマシマシ』をローマ字で打っている",
+      "play_url": "/mashimashida/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "タイピング",
+      "device": "PC（キーボード必須）",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "keshikasu",
+      "name": "けしカス",
+      "show": true,
+      "category": "idle",
+      "status": "",
+      "new_until": "",
+      "catch": "消しゴムのカスを育てて、図鑑をうめる放置クリッカー。",
+      "description": "消しゴムをこすって出たカスを育てる放置ゲーム。どうぐを集め、カスをまるめて、たくさんの種類のカスで図鑑をうめていきます。",
+      "tags": [
+        "放置クリッカー",
+        "スマホ・PC",
+        "9言語"
+      ],
+      "image": "assets/img/keshikasu.jpg",
+      "alt": "けしカスの画面。ノートの上の消しゴムと、にょろにょろのカス",
+      "play_url": "/keshikasu/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "放置クリッカー",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "smudge",
+      "name": "SMUDGE",
+      "show": true,
+      "category": "puzzle",
+      "status": "体験版",
+      "new_until": "",
+      "catch": "指の跡からロック解除の線を推理するパズル。",
+      "description": "スマホのガラスに残った指の跡から、消えたロック解除パターンを推理して一筆で引き直すパズル。跡を正しく読めば、答えは必ず1通りに決まります。",
+      "tags": [
+        "推理パズル",
+        "スマホ・PC",
+        "4言語"
+      ],
+      "image": "assets/img/smudge.jpg",
+      "alt": "SMUDGE の盤面。点の並んだガラスに、指でなぞった跡が光って残っている",
+      "play_url": "/smudge/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "推理パズル",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "reversi-with-sis",
+      "name": "ねーちゃんとオセロ",
+      "show": true,
+      "category": "table",
+      "status": "ベータ版",
+      "new_until": "",
+      "catch": "ねーちゃんの機嫌を損ねずに、ギリギリで勝つ接待オセロ。",
+      "description": "姉ちゃんの機嫌を損ねずに、オセロで勝つ接待ゲーム。取りすぎるとイライラ度が上がり、100%でちゃぶ台返し。お茶と褒め言葉で、ギリギリの接戦に持ち込もう。",
+      "tags": [
+        "オセロ",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/sis-othello.jpg",
+      "alt": "ねーちゃんとオセロの画面。姉ちゃんの顔とイライラ度のバー、オセロ盤、ちゃぶ台返しの場面",
+      "play_url": "/Reversi-with-Sis/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "オセロ・接待",
+      "device": "スマホ・PC",
+      "save": "保存しない"
+    },
+    {
+      "id": "haru-nechan-quiz",
+      "name": "はるしねーちゃん",
+      "show": true,
+      "category": "puzzle",
+      "status": "ベータ版",
+      "new_until": "",
+      "catch": "ねーちゃんの雑学が、嘘か本当かを見破るクイズ。",
+      "description": "ねーちゃんのもっともらしい雑学が、嘘か本当かを見破るクイズ。全700問、毎日変わる「今日の7問」と、読み返せる「嘘図鑑」つき。",
+      "tags": [
+        "知ったかぶり見破りクイズ",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/haru-nechan-quiz.jpg",
+      "alt": "はるしねーちゃんの画面。ねーちゃんの立ち絵と、答え合わせの画面、嘘図鑑",
+      "play_url": "/haru_nechan_quiz_app/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "知ったかぶり見破りクイズ",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "bullet-reflector",
+      "name": "Bullet Reflector",
+      "show": true,
+      "category": "action",
+      "status": "ベータ版",
+      "new_until": "",
+      "catch": "弾を跳ね返すだけで戦う、ジャストパリィのアクション。",
+      "description": "弾を跳ね返して敵を崩す弾幕アクション。ジャストパリィのタイミングと、壁で跳ねる弾のビリヤードのような爽快感が持ち味です。",
+      "tags": [
+        "弾反射アクション",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/bullet-reflector.jpg",
+      "alt": "Bullet Reflector の画面。弾が壁で跳ね返る戦闘画面と操作説明",
+      "play_url": "/Bullet-Reflector/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "弾反射アクション",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "michiwo",
+      "name": "絶対に道を譲るな！",
+      "show": true,
+      "category": "action",
+      "status": "プロトタイプ版",
+      "new_until": "2026-12-19",
+      "catch": "変な行動で、向かいの人に道を譲らせる。相手の性格を読んで、ギリギリまで引きつける駆け引き。",
+      "description": "向かいから歩いてくる人に、道を譲らせるゲーム。自分は一歩も引かず、スキップ・ダンス・歌・謎の音で相手を動かします。効く行動は相手の性格しだい。逆効果のことも。",
+      "tags": [
+        "シュールな駆け引き",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/michiwo.jpg",
+      "alt": "絶対に道を譲るなの画面。歩道で両手を広げた自分に、向かいの急ぐサラリーマンが「うわっ、回り込む！」と言っている",
+      "play_url": "/michiwo/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "シュールな駆け引きゲーム",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "ippo",
+      "name": "あと一歩",
+      "show": true,
+      "category": "action",
+      "status": "ベータ版",
+      "new_until": "2026-12-19",
+      "catch": "タップひとつで跳ぶ。直前でギリギリに跳ぶほど歩数が戻る、ワンボタンアクション。",
+      "description": "タップひとつで跳ぶだけのアクション。跳べるのは 3 歩だけ。でも、障害物の直前でギリギリに跳ぶと歩数が戻ります。こわいほど近くで跳ぶほど、遠くまで行けます。",
+      "tags": [
+        "ワンボタンアクション",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/ippo.jpg",
+      "alt": "あと一歩の画面。朝の苔の庭で、赤いマフラーの白い精霊が崖の直前で跳び「ギリギリ！」と出ている",
+      "play_url": "/ippo/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "ワンボタン・ギリギリ回避アクション",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "mao",
+      "name": "勇者に攻められる魔王城ですが、昼は普通に営業しています",
+      "show": true,
+      "category": "strategy",
+      "status": "ベータ版",
+      "new_until": "2026-12-19",
+      "catch": "魔物を雇って魔王城を経営し、夕方の勇者を迎え撃つ。",
+      "description": "クセ者だらけの魔物を雇って、ボロボロの魔王城を立て直す経営ゲーム。昼は魔界のお客さんをもてなし、夕方は玉座を目指す勇者を罠と魔物で迎え撃ちます。",
+      "tags": [
+        "経営シミュレーション×城塞防衛",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/mao.jpg",
+      "alt": "勇者に攻められる魔王城ですが、昼は普通に営業していますの画面。5 階建ての魔王城で魔物たちが働き、トラブルの吹き出しが出ている",
+      "play_url": "/mao/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "経営シミュレーション×城塞防衛",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "tsumekomi",
+      "name": "つめこみ戦記",
+      "show": true,
+      "category": "strategy",
+      "status": "ベータ版",
+      "new_until": "2026-12-12",
+      "catch": "カバンに詰める場所で強さが変わる、オートバトラー。",
+      "description": "小さなカバンに剣・盾・宝石を詰めて戦うオートバトラー。となりに置くと光る ★シナジーをつなげて、10 ラウンドの強敵に挑みます。戦いは自動、考えるのは「どこに置くか」だけ。",
+      "tags": [
+        "カバン整理オートバトラー",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/tsumekomi.jpg",
+      "alt": "つめこみ戦記の画面。タイトル、短剣と盾をカバンに並べた準備画面、ゴブリンとの戦闘",
+      "play_url": "/tsumekomi/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "カバン整理オートバトラー",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "alchemerge-defense",
+      "name": "アルケマージ・ディフェンス",
+      "show": true,
+      "category": "strategy",
+      "status": "ベータ版",
+      "new_until": "",
+      "catch": "元素を重ねて見つけ、見つけた元素で守る、マージ×タワーディフェンス。",
+      "description": "火・水・土・風を重ねて新しい元素を見つけ、できた元素を塔にして砦を守ります。組み合わせは自分で試して見つけるので、291 種類の図鑑をうめる楽しみもあります。",
+      "tags": [
+        "マージ×タワーディフェンス",
+        "スマホ・PC",
+        "日本語・English"
+      ],
+      "image": "assets/img/alchemerge-defense.jpg",
+      "alt": "アルケマージ・ディフェンスの画面。新しい元素を見つけた場面、塔が敵を攻撃する戦闘、錬金図鑑",
+      "play_url": "/alchemerge_defense/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "マージ×タワーディフェンス",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
+      "id": "mogumogu-camera",
+      "name": "もぐもぐカメラ",
+      "show": true,
+      "category": "kids",
+      "status": "",
+      "new_until": "",
+      "catch": "ひとくち食べるたびに、ロケットの燃料がたまる。ごはんを楽しくするカメラ。",
+      "description": "食事がすすまない子どものための、ごはん応援カメラ。口が「もぐっ」と動くたびにロケットの燃料がたまり、ぜんぶ食べると発射します。映像は端末の外に送りません。",
+      "tags": [
+        "子ども向け",
+        "スマホ・カメラ",
+        "広告なし"
+      ],
+      "image": "assets/img/mogumogu-camera.jpg",
+      "alt": "もぐもぐカメラの画面。はじめの画面、燃料がたまっていくロケット、発射の場面",
+      "play_url": "/mogumogu-camera/",
+      "play_label": "開く",
+      "guide_label": "使い方を見る",
+      "genre": "子ども向けごはん応援",
+      "device": "スマホ（カメラ）",
+      "save": "設定だけ端末のブラウザ内"
+    }
+  ],
+  "news": [
+    {
+      "date": "2026-12-05",
+      "html": "<a href=\"/works/michiwo/\">絶対に道を譲るな！</a>に、新しい相手「ノリノリのダンサー」「パントマイムの人」が登場。誰が来るかは毎回ランダムになり、上の相手カードは小さくなって歩いてくる人が見やすくなりました。"
+    },
+    {
+      "date": "2026-12-05",
+      "html": "新しい作品、<a href=\"/works/michiwo/\">絶対に道を譲るな！</a>（プロトタイプ版）を掲載しました。自分は一歩も引かず、変な行動と駆け引きで、向かいから来る人に道を譲らせるゲームです。"
+    },
+    {
+      "date": "2026-12-05",
+      "html": "新しい作品、<a href=\"/works/ippo/\">あと一歩</a>を掲載しました。タップひとつで跳び、障害物の直前でギリギリに跳ぶほど歩数が戻る、ワンボタンのアクションです。"
+    },
+    {
+      "date": "2026-12-05",
+      "html": "「今日から魔王」の題名を<a href=\"/works/mao/\">勇者に攻められる魔王城ですが、昼は普通に営業しています</a>に変えました。内容とセーブはそのままです。"
+    },
+    {
+      "date": "2026-12-05",
+      "html": "新しい作品、<a href=\"/works/mao/\">今日から魔王</a>（現在の題名は「勇者に攻められる魔王城ですが、昼は普通に営業しています」）を掲載しました。魔物を雇って魔王城を経営し、夕方に攻めてくる勇者を迎え撃つ、経営シミュレーション×城塞防衛です。"
+    },
+    {
+      "date": "2026-11-28",
+      "html": "新しい作品、<a href=\"/works/tsumekomi/\">つめこみ戦記</a>を掲載しました。カバンに剣・盾・宝石を詰め、となり合わせの ★シナジーで戦うオートバトラーです。"
+    },
+    {
+      "date": "2026-11-27",
+      "html": "子ども向けのごはん応援アプリ、<a href=\"/works/mogumogu-camera/\">もぐもぐカメラ</a>を掲載しました。ひとくち食べるたびに、ロケットの燃料がたまります。"
+    },
+    {
+      "date": "2026-11-13",
+      "html": "新しい作品、<a href=\"/works/alchemerge-defense/\">アルケマージ・ディフェンス</a>を掲載しました。元素を重ねて見つけ、見つけた元素で砦を守るマージ×タワーディフェンスです。"
+    },
+    {
+      "date": "2026-10-27",
+      "html": "ローマ字入力の2本の記事を、1本の「<a href=\"/articles/romaji/\">ローマ字入力で迷いやすい文字の打ち方</a>」にまとめ直しました。打ったローマ字の区切られ方や、言葉の打ち方をその場で確かめられるツールを付けました。"
+    },
+    {
+      "date": "2026-10-27",
+      "html": "作品ページで、ゲームをそのまま遊べるようにしました（<a href=\"/works/reversi-with-sis/\">ねーちゃんとオセロ</a>・<a href=\"/works/haru-nechan-quiz/\">はるしねーちゃん</a>・<a href=\"/works/bullet-reflector/\">Bullet Reflector</a>・<a href=\"/works/smudge/\">SMUDGE</a>）。<a href=\"/works/\">作品一覧</a>を、遊び方やジャンルから選べるようにしました。"
+    },
+    {
+      "date": "2026-10-17",
+      "html": "<a href=\"/articles/\">記事</a>を3本追加しました（ねーちゃんとオセロの制作記、AIのハルシネーション、Web Audio API の効果音）。<a href=\"/works/reversi-with-sis/\">ねーちゃんとオセロ</a>の紹介ページを最新のルールに更新しました。"
+    },
+    {
+      "date": "2026-10-16",
+      "html": "2作品、<a href=\"/works/haru-nechan-quiz/\">はるしねーちゃん</a>と<a href=\"/works/bullet-reflector/\">Bullet Reflector</a>を掲載しました。"
+    },
+    {
+      "date": "2026-10-14",
+      "html": "<a href=\"/works/reversi-with-sis/\">ねーちゃんとオセロ</a>を掲載しました。"
+    },
+    {
+      "date": "2026-10-14",
+      "html": "<a href=\"/works/smudge/\">SMUDGE</a>の体験版（27面）を公開しました。"
+    },
+    {
+      "date": "2026-10-13",
+      "html": "記事「<a href=\"/articles/romaji/#small\">小さい「っ」「ゃ」やカタカナ語はどう打つ？</a>」を公開しました。"
+    },
+    {
+      "date": "2026-10-12",
+      "html": "<a href=\"/works/mashimashida/\">マシマシ打</a>に全国完飲番付（オンラインランキング）を追加しました。お問い合わせフォームを設置しました。"
+    },
+    {
+      "date": "2026-10-12",
+      "html": "<a href=\"/articles/\">記事</a>のコーナーを始めました。"
+    },
+    {
+      "date": "2026-10-11",
+      "html": "サイトをリニューアルしました。作品ごとの紹介ページと「このサイトについて」を追加しました。"
+    },
+    {
+      "date": "2026-10-11",
+      "html": "独自ドメイン shinpoyo.com に移転しました。以前の URL（shinpoyo.github.io）からは自動で移動します。"
+    },
+    {
+      "date": "2026-10-11",
+      "html": "<a href=\"/works/mashimashida/\">マシマシ打</a>を公開しました。"
+    }
+  ]
+}
