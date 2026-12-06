@@ -27,7 +27,7 @@
   `<!-- PLAYS_NOTE -->` は「直近30日に遊ばれた回数の多い順」という注記に置き換わる（データがなければ消える）
 - 掲載ゲームの一覧・並び順・新作・紹介文、トップの紹介文とお知らせは `_data/site.json` にまとめてある（管理ページ /admin/ で編集できる。docs/site-settings.md）
   - `<!-- WORKS:top -->` トップのカード、`<!-- WORKS:categories -->` 作品一覧のジャンル別、`<!-- WORKS:compare -->` 比較表の行、
-    `<!-- NEWS -->` お知らせ、`<!-- TOP_LEAD -->` トップの紹介文に置き換わる。description の `{WORK_NAMES}` は載せている作品名の並び
+    `<!-- NEWS -->` お知らせ（全件、新しい順。`<!-- NEWS:5 -->` で最新5件）、`<!-- TOP_LEAD -->` トップの紹介文に置き換わる。description の `{WORK_NAMES}` は載せている作品名の並び
   - 並びは「新作（new_until が今日以降）→ sort が plays なら遊ばれた回数の多い順、manual なら works に書いた順」。show が false の作品は一覧・ほかの作品に出さない
 - 「遊ぶ」のリンクや作品ページに埋め込んだゲームが使われると、`/assets/plays.js` が api.shinpoyo.com に1回数えて送る
 - `_` で始まるフォルダは GitHub Pages（Jekyll）で公開されない
@@ -459,7 +459,8 @@ def expand_settings(body):
     for n in sorted(s.get("news", []), key=lambda n: n["date"], reverse=True):  # 同じ日付は書いた順
         d = n["date"]
         news.append(f'    <li><time datetime="{d}">{d.replace("-", ".")}</time><span>{n["html"]}</span></li>')
-    body = body.replace("<!-- NEWS -->", '<ul class="news">\n' + "\n".join(news) + "\n  </ul>")
+    body = re.sub(r"<!-- NEWS(?::(\d+))? -->",
+                  lambda m: '<ul class="news">\n' + "\n".join(news[:int(m.group(1)) if m.group(1) else None]) + "\n  </ul>", body)
     return body
 
 
