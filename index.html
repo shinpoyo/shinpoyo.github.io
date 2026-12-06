@@ -17,11 +17,11 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#07070a" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="alternate" type="application/atom+xml" title="shinpoyo の記事" href="/feed.xml">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "shinpoyo", "url": "https://shinpoyo.com/", "inLanguage": "ja", "description": "shinpoyo が作ったブラウザゲームとアプリの置き場。登録なし・無料で、ブラウザを開けばすぐ遊べます。", "author": {"@type": "Person", "name": "shinpoyo", "url": "https://shinpoyo.com/about/"}}</script>
@@ -38,14 +38,29 @@
     <a href="/contact/">お問い合わせ</a>
   </nav>
 </div></header>
-<main>
-  <h1>shin<span style="color:var(--accent)">poyo</span></h1>
-  <p class="lead">個人でつくっているブラウザゲームとアプリの置き場です。どれも登録なし・無料で、ブラウザを開けばすぐに遊べます。遊んだ記録は、あなたの端末の中にだけ保存されます。</p>
+<main class="top">
+  <section class="hero" style="--cover:url(/assets/img/michiwo.jpg)" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <p class="eyebrow">いちばん新しい作品<span class="tag wip">プロトタイプ版</span></p>
+      <h2 id="hero-title">ゆずれ ～歩道の覇王に俺はなる～</h2>
+      <p>向かいから歩いてくる人に、道を譲らせるゲーム。自分は一歩も引かず、スキップ・ダンス・歌・謎の音で相手を動かします。効く行動は相手の性格しだい。逆効果のことも。</p>
+      <div class="actions"><a class="btn play" href="/michiwo/">遊ぶ</a><a class="btn ghost" href="/works/michiwo/">遊び方を見る</a></div>
+      <dl class="stats"><div><dt>作品</dt><dd>12</dd></div><div><dt>登録なし</dt><dd>0円</dd></div><div><dt>ブラウザで</dt><dd>スマホ・PC</dd></div></dl>
+    </div>
+    <a class="hero-shot" href="/works/michiwo/" tabindex="-1" aria-hidden="true"><img src="/assets/img/michiwo.jpg" alt="ゆずれの画面。歩道で両手を広げた自分に、向かいの急ぐサラリーマンが「うわっ、回り込む！」と言っている" width="1280" height="720"></a>
+  </section>
 
-  <h2>作品</h2>
+  <div class="intro">
+    <h1>shin<span>poyo</span><small>無料で遊べるブラウザゲーム</small></h1>
+    <p class="lead">個人でつくっているブラウザゲームとアプリの置き場です。どれも登録なし・無料で、ブラウザを開けばすぐに遊べます。遊んだ記録は、あなたの端末の中にだけ保存されます。</p>
+  </div>
+
+  <div class="sec-head"><h2>作品をさがす</h2><a href="/works/">遊び方やジャンルから探す</a></div>
   <p class="small muted">直近30日に遊ばれた回数の多い順に並べています。</p>
+  <div class="chips" data-filter hidden role="group" aria-label="ジャンルで絞り込む"><button type="button" class="chip" aria-pressed="true" data-cat="">すべて</button><button type="button" class="chip" aria-pressed="false" data-cat="typing">タイピング</button><button type="button" class="chip" aria-pressed="false" data-cat="puzzle">パズル・クイズ</button><button type="button" class="chip" aria-pressed="false" data-cat="table">テーブルゲーム</button><button type="button" class="chip" aria-pressed="false" data-cat="action">アクション</button><button type="button" class="chip" aria-pressed="false" data-cat="strategy">ストラテジー</button><button type="button" class="chip" aria-pressed="false" data-cat="idle">放置・育成</button><button type="button" class="chip" aria-pressed="false" data-cat="kids">子ども向け</button></div>
+  <script src="/assets/filter.js" defer></script>
   <ul class="works">
-    <li class="work">
+    <li class="work" data-cat="action">
       <a href="/works/michiwo/"><img src="/assets/img/michiwo.jpg" alt="ゆずれの画面。歩道で両手を広げた自分に、向かいの急ぐサラリーマンが「うわっ、回り込む！」と言っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>ゆずれ ～歩道の覇王に俺はなる～</h3>
@@ -54,7 +69,7 @@
         <div class="links"><a href="/works/michiwo/">遊び方を見る</a><a href="/michiwo/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="strategy">
       <a href="/works/mao/"><img src="/assets/img/mao.jpg" alt="勇者に攻められる魔王城ですが、昼は普通に営業していますの画面。5 階建ての魔王城で魔物たちが働き、トラブルの吹き出しが出ている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>勇者に攻められる魔王城ですが、昼は普通に営業しています</h3>
@@ -63,7 +78,7 @@
         <div class="links"><a href="/works/mao/">遊び方を見る</a><a href="/mao/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="action">
       <a href="/works/ippo/"><img src="/assets/img/ippo.jpg" alt="あと一歩の画面。朝の苔の庭で、赤いマフラーの白い精霊が崖の直前で跳び「ギリギリ！」と出ている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>あと一歩</h3>
@@ -72,7 +87,7 @@
         <div class="links"><a href="/works/ippo/">遊び方を見る</a><a href="/ippo/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="idle">
       <a href="/works/keshikasu/"><img src="/assets/img/keshikasu.jpg" alt="けしカスの画面。ノートの上の消しゴムと、にょろにょろのカス" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>けしカス</h3>
@@ -81,7 +96,7 @@
         <div class="links"><a href="/works/keshikasu/">遊び方を見る</a><a href="/keshikasu/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="typing">
       <a href="/works/mashimashida/"><img src="/assets/img/mashimashida.jpg" alt="マシマシ打のプレイ画面。コール『ヤサイ ニンニクマシ アブラマシマシマシ』をローマ字で打っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>マシマシ打</h3>
@@ -90,7 +105,7 @@
         <div class="links"><a href="/works/mashimashida/">遊び方を見る</a><a href="/mashimashida/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="strategy">
       <a href="/works/alchemerge-defense/"><img src="/assets/img/alchemerge-defense.jpg" alt="アルケマージ・ディフェンスの画面。新しい元素を見つけた場面、塔が敵を攻撃する戦闘、錬金図鑑" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>アルケマージ・ディフェンス</h3>
@@ -99,7 +114,7 @@
         <div class="links"><a href="/works/alchemerge-defense/">遊び方を見る</a><a href="/alchemerge_defense/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="puzzle">
       <a href="/works/smudge/"><img src="/assets/img/smudge.jpg" alt="SMUDGE の盤面。点の並んだガラスに、指でなぞった跡が光って残っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>SMUDGE</h3>
@@ -108,7 +123,7 @@
         <div class="links"><a href="/works/smudge/">遊び方を見る</a><a href="/smudge/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="strategy">
       <a href="/works/tsumekomi/"><img src="/assets/img/tsumekomi.jpg" alt="つめこみ戦記の画面。タイトル、短剣と盾をカバンに並べた準備画面、ゴブリンとの戦闘" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>つめこみ戦記</h3>
@@ -117,7 +132,7 @@
         <div class="links"><a href="/works/tsumekomi/">遊び方を見る</a><a href="/tsumekomi/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="kids">
       <a href="/works/mogumogu-camera/"><img src="/assets/img/mogumogu-camera.jpg" alt="もぐもぐカメラの画面。はじめの画面、燃料がたまっていくロケット、発射の場面" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>もぐもぐカメラ</h3>
@@ -126,7 +141,7 @@
         <div class="links"><a href="/works/mogumogu-camera/">使い方を見る</a><a href="/mogumogu-camera/">開く</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="table">
       <a href="/works/reversi-with-sis/"><img src="/assets/img/sis-othello.jpg" alt="ねーちゃんとオセロの画面。姉ちゃんの顔とイライラ度のバー、オセロ盤、ちゃぶ台返しの場面" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>ねーちゃんとオセロ</h3>
@@ -135,7 +150,7 @@
         <div class="links"><a href="/works/reversi-with-sis/">遊び方を見る</a><a href="/Reversi-with-Sis/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="puzzle">
       <a href="/works/haru-nechan-quiz/"><img src="/assets/img/haru-nechan-quiz.jpg" alt="はるしねーちゃんの画面。ねーちゃんの立ち絵と、答え合わせの画面、嘘図鑑" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>はるしねーちゃん</h3>
@@ -144,7 +159,7 @@
         <div class="links"><a href="/works/haru-nechan-quiz/">遊び方を見る</a><a href="/haru_nechan_quiz_app/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work">
+    <li class="work" data-cat="action">
       <a href="/works/bullet-reflector/"><img src="/assets/img/bullet-reflector.jpg" alt="Bullet Reflector の画面。弾が壁で跳ね返る戦闘画面と操作説明" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>Bullet Reflector</h3>
@@ -155,30 +170,34 @@
     </li>
   </ul>
 
-  <h2>毎日のおたのしみ</h2>
-  <ul class="daily">
-    <li><a href="/works/haru-nechan-quiz/"><strong>はるしねーちゃん「今日の7問」</strong></a><span class="small muted">毎日0時に変わる、みんな共通の7問。今日は何問見破れる？</span></li>
-    <li><a href="/works/keshikasu/"><strong>けしカス「きょうのごほうび」</strong></a><span class="small muted">毎日遊ぶと、ごほうびが大きくなります。</span></li>
-    <li><a href="/works/mashimashida/"><strong>マシマシ打「全国完飲番付」</strong></a><span class="small muted">自己ベストを、ほかの人の記録とくらべられます。</span></li>
-  </ul>
-  <p class="small"><a href="/works/">作品を遊び方やジャンルから探す</a></p>
+  <aside class="ad" data-ad hidden aria-label="広告"><p>広告</p></aside>
 
-  <h2>新しい記事</h2>
-  <ul class="news">
+  <div class="sec-head"><h2>毎日のおたのしみ</h2></div>
+  <ul class="daily">
+    <li><a href="/works/haru-nechan-quiz/"><span class="ico" aria-hidden="true">🧠</span><strong>はるしねーちゃん「今日の7問」</strong><span class="small muted">毎日0時に変わる、みんな共通の7問。今日は何問見破れる？</span></a></li>
+    <li><a href="/works/keshikasu/"><span class="ico" aria-hidden="true">🎁</span><strong>けしカス「きょうのごほうび」</strong><span class="small muted">毎日遊ぶと、ごほうびが大きくなります。</span></a></li>
+    <li><a href="/works/mashimashida/"><span class="ico" aria-hidden="true">🍜</span><strong>マシマシ打「全国完飲番付」</strong><span class="small muted">自己ベストを、ほかの人の記録とくらべられます。</span></a></li>
+  </ul>
+
+  <div class="cols2">
+    <section>
+      <div class="sec-head"><h2>新しい記事</h2><a href="/articles/">すべて見る</a></div>
+      <ul class="news">
   <li><time datetime="2026-10-27">2026.10.27</time><span><a href="/articles/romaji/">ローマ字入力で迷いやすい文字の打ち方 — 「ん」「っ」「ゃ」からカタカナ語まで（確認ツール付き）</a><br><span class="small muted">「ん」「っ」「ゃ」やカタカナ語の打ち方のまとめ。打ったローマ字の区切られ方と、言葉のいちばん短い打ち方をその場で確かめられるツール付き。</span></span></li>
   <li><time datetime="2026-10-26">2026.10.26</time><span><a href="/articles/why-i-make-games/">ゲームを作るようになったわけ — 風船タップから、ラーメンとオセロまで</a><br><span class="small muted">AIエージェントで作った風船ゲームから、ラーメン・消しゴム・パターンロック・縛りプレイまで。作品ごとの「作ったきっかけ」。</span></span></li>
   <li><time datetime="2026-10-17">2026.10.17</time><span><a href="/articles/web-audio-se/">音声ファイルなしで効果音を鳴らす — Web Audio API の基本</a><br><span class="small muted">オシレーターで音を作り、音程と音量を変化させて効果音にする。Web Audio API の基本と注意点。</span></span></li>
 </ul>
-  <p class="small"><a href="/articles/">記事をすべて見る</a></p>
-
-  <h2>ブログ</h2>
-  <p class="small muted">「しんぽよの開発メモ」。作っている途中のことや、出た数字・かかったお金を、そのまま書いている日記です。</p>
-  <ul class="news">
+    </section>
+    <section>
+      <div class="sec-head"><h2>ブログ</h2><a href="/blog/">すべて見る</a></div>
+      <p class="small muted">「しんぽよの開発メモ」。作っている途中のことや、出た数字・かかったお金を、そのまま書いている日記です。</p>
+      <ul class="news">
   <li><time datetime="2026-11-26">2026.11.26</time><span><a href="/blog/2026-11-26-ai-record.html">コードが書けない私が、AIと一緒にゲーム7本と動画45本を作った記録（収益0円）</a><br><span class="small muted">コードが書けない私が、AIと一緒にゲーム7本とショート動画45本を作った途中経過の記録。数字は全部実測、収益は0円です。</span></span></li>
 </ul>
-  <p class="small"><a href="/blog/">ブログをすべて見る</a></p>
+    </section>
+  </div>
 
-  <h2>お知らせ</h2>
+  <div class="sec-head"><h2>お知らせ</h2></div>
   <ul class="news">
     <li><time datetime="2026-12-06">2026.12.06</time><span>「絶対に道を譲るな！」のタイトルが<a href="/works/michiwo/">ゆずれ ～歩道の覇王に俺はなる～</a>に決まりました。</span></li>
     <li><time datetime="2026-12-05">2026.12.05</time><span><a href="/works/michiwo/">ゆずれ</a>に、新しい相手「ノリノリのダンサー」「パントマイムの人」が登場。誰が来るかは毎回ランダムになり、上の相手カードは小さくなって歩いてくる人が見やすくなりました。</span></li>
