@@ -72,11 +72,11 @@ HEAD = """<!doctype html>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#07070a" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="alternate" type="application/atom+xml" title="shinpoyo の記事" href="/feed.xml">
 {jsonld}</head>
@@ -374,7 +374,7 @@ def img_html(w):
 def card_top(w):
     tags = tags_html(w)
     return (
-        '    <li class="work">\n'
+        f'    <li class="work" data-cat="{esc(w["category"])}">\n'
         f'      <a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
         '      <div class="body">\n'
         f'        <h3>{esc(w["name"])}</h3>\n'
@@ -391,6 +391,42 @@ def card_list(w):
             f'      <div class="body"><h3>{esc(w["name"])}</h3>{tags_html(w, extra=False)}<p>{esc(w["catch"])}</p>{links_html(w)}</div></li>')
 
 
+def hero_html(items, new_ids):
+    """トップの先頭に大きく出す作品（新作があればいちばん上の新作、なければ一覧の先頭）"""
+    if not items:
+        return ""
+    w = items[0]
+    eyebrow = "いちばん新しい作品" if w["id"] in new_ids else "いま遊ばれている作品"
+    status = f'<span class="tag wip">{esc(w["status"])}</span>' if w.get("status") else ""
+    return (
+        f'<section class="hero" style="--cover:url(/{esc(w["image"])})" aria-labelledby="hero-title">\n'
+        '    <div class="hero-text">\n'
+        f'      <p class="eyebrow">{eyebrow}{status}</p>\n'
+        f'      <h2 id="hero-title">{esc(w["name"])}</h2>\n'
+        f'      <p>{esc(w["description"])}</p>\n'
+        '      <div class="actions">'
+        f'<a class="btn play" href="{esc(w["play_url"])}">{esc(w.get("play_label") or "遊ぶ")}</a>'
+        f'<a class="btn ghost" href="/works/{w["id"]}/">{esc(w.get("guide_label") or "遊び方を見る")}</a></div>\n'
+        '      <dl class="stats">'
+        f'<div><dt>作品</dt><dd>{len(items)}</dd></div>'
+        '<div><dt>登録なし</dt><dd>0円</dd></div>'
+        '<div><dt>ブラウザで</dt><dd>スマホ・PC</dd></div></dl>\n'
+        '    </div>\n'
+        f'    <a class="hero-shot" href="/works/{w["id"]}/" tabindex="-1" aria-hidden="true">{img_html(w).replace(' loading="lazy"', '')}</a>\n'
+        '  </section>'
+    )
+
+
+def chips_html(s, items):
+    """作品をジャンルで絞り込むボタン（assets/filter.js が動かすので、JS がないときは出さない）"""
+    used = {w["category"] for w in items}
+    chips = ['<button type="button" class="chip" aria-pressed="true" data-cat="">すべて</button>']
+    chips += [f'<button type="button" class="chip" aria-pressed="false" data-cat="{esc(c["id"])}">{esc(c["name"])}</button>'
+              for c in s.get("categories", []) if c["id"] in used]
+    return ('<div class="chips" data-filter hidden role="group" aria-label="ジャンルで絞り込む">' + "".join(chips) + '</div>\n'
+            '  <script src="/assets/filter.js" defer></script>')
+
+
 def works_ul(items, card, new_ids):
     return '<ul class="works">\n' + "\n".join("    " + mark_new(card(w).lstrip(), new_ids) for w in items) + "\n  </ul>"
 
@@ -403,6 +439,8 @@ def expand_settings(body):
     items = ordered_works(s)
     new_ids = new_work_ids(items)
     body = body.replace("<!-- TOP_LEAD -->", esc(s.get("top_lead", "")))
+    body = body.replace("<!-- HERO -->", hero_html(items, new_ids))
+    body = body.replace("<!-- WORKS:chips -->", chips_html(s, items))
     body = body.replace("<!-- WORKS:top -->", works_ul(items, card_top, new_ids))
     sections = []
     for c in s.get("categories", []):
