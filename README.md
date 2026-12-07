@@ -11,13 +11,12 @@ shinpoyo の個人サイト **https://shinpoyo.com/** 。各プロジェクト�
 | `/articles/` | 記事（`_src` で `date:` を付けたページが自動で一覧に載る） |
 | `/about/` `/contact/` `/privacy/` | このサイトについて・お問い合わせ・プライバシーポリシー |
 | `assets/` | 共通 CSS（`site.css`）と画像 |
-| `admin/` | 掲載ゲーム・お知らせを直す管理ページ（リンクなし・noindex。[docs/site-settings.md](docs/site-settings.md)） |
 | `ads.js` | 広告（AdSense）の設定。ID が空なら何も出さない |
 | `ads.txt` `robots.txt` `sitemap.xml` `feed.xml` | 広告・検索エンジン・フィード向け（`sitemap.xml` と `feed.xml` は自動で書き出す） |
 
 ## ページの編集
 
-掲載ゲームの一覧・並び順・新作・紹介文とお知らせは `_data/site.json` にある。ふだんは管理ページ https://shinpoyo.com/admin/ で直す（[docs/site-settings.md](docs/site-settings.md)）。
+掲載ゲームの一覧・並び順・新作・紹介文とお知らせは `_data/site.json` にある。ふだんは手元で開く管理ページ `_admin/admin.html` で直す（サイトには置いていない）（[docs/site-settings.md](docs/site-settings.md)）。
 
 ページ本文は `_src/*.html` にあり、共通のヘッダー・フッターは `_tools/build.py` が付ける。
 
