@@ -5,7 +5,9 @@
 
 ## 管理ページで直す（ふだんはこちら）
 
-1. https://shinpoyo.com/admin/ を開く（どこからもリンクしていない。検索にも出ない設定）
+1. **`_admin/admin.html` を自分の PC に置き、ブラウザで開く**（ダブルクリックでよい。1ファイルで完結していて、画像は本番のサイトから読む）
+   - サイトには置いていない（`_` で始まるフォルダは公開されない）。2026-12-05 は `/admin/` に置いていたが、URL を知れば誰でも開けるため 2026-12-07 に外した
+   - ファイルを直したら、PC に置いたものも置き換える
 2. 「GitHub につなぐ」にトークンを入れる（はじめの1回だけ作る。下の「トークンの作り方」）
 3. 直して「サイトに反映する」
 4. `main` に `_data/site.json` がコミットされ、Actions の **Build on settings change** がページを書き出し直す。1〜3 分でサイトに出る
@@ -21,7 +23,7 @@
 - Expiration：90 日など。切れたら作り直して入れ直す
 
 トークンはリポジトリにもサイトにも置かない。管理ページはトークンを `api.github.com` にだけ送る（ページの CSP で、それ以外への通信をふさいでいる）。
-「このブラウザに覚えておく」を入れると localStorage に、入れないとそのタブの中だけに置く。共用の端末では覚えさせないこと。
+「このブラウザに覚えておく」を入れるとそのブラウザの localStorage（手元のファイルで開いたページどうしで共有）に、入れないとそのタブの中だけに置く。共用の端末では覚えさせないこと。
 もし漏れたら https://github.com/settings/personal-access-tokens で消す。
 
 ## 管理ページで直せるもの
@@ -58,5 +60,5 @@ Actions が失敗すると GitHub からメールが届く。管理ページで�
 
 - `_data/site.json`：設定。`_` で始まるので公開されない
 - `_tools/build.py`：`<!-- WORKS:top -->` `<!-- WORKS:categories -->` `<!-- WORKS:compare -->` `<!-- NEWS -->` `<!-- TOP_LEAD -->` と、description の `{WORK_NAMES}` を置き換える
-- `admin/`：管理ページ（`index.html` `admin.js` `admin.css`）。`noindex`、sitemap に入れない、どこからもリンクしない。中に秘密は何もない（見られても、トークンがなければ何も書けない）
+- `_admin/admin.html`：管理ページ（HTML・CSS・JS を1ファイルに）。サイトには公開しない。中に秘密は何もない（リポジトリは公開なので中身は読めるが、トークンがなければ何も書けない）。CSP で通信先を api.github.com、画像を shinpoyo.com だけにしている
 - `.github/workflows/build-on-settings.yml`：`_data/site.json` が `main` に入ったら書き出し直してコミット。毎日の並べ替え（`sort-works-by-plays.yml`）とは同時に走らない

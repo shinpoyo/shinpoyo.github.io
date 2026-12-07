@@ -1,4 +1,4 @@
-# 管理ページ（/admin/）などで _data/site.json が main に入ったら、ページを書き出し直してコミットする。
+# 管理ページ（_admin/admin.html）などで _data/site.json が main に入ったら、ページを書き出し直してコミットする。
 # 掲載ゲームの並び・新作・紹介文・お知らせは _data/site.json から _tools/build.py が組み立てる（docs/site-settings.md）。
 # 設定に誤りがあれば build.py が理由を出して止まり、ページは前のまま残る（GitHub から失敗のメールが届く）。
 name: Build on settings change
