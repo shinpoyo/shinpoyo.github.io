@@ -2,6 +2,12 @@
   "source": "https://shinpoyo.com/blog/",
   "posts": [
     {
+      "date": "2026-12-06",
+      "title": "元素291種・レシピ323通りをAIと整理した話——「アルケマージ・ディフェンス」開発メモ",
+      "url": "https://shinpoyo.com/blog/2026-12-06-alchemerge-dev-diary.html",
+      "summary": "元素291種・レシピ323通りを入れたブラウザゲーム「アルケマージ・ディフェンス」の開発記録。マージの設計原則、ボス「夜の王」17体、背景・効果音・タイトル画面の作り直しまで。"
+    },
+    {
       "date": "2026-11-26",
       "title": "コードが書けない私が、AIと一緒にゲーム7本と動画45本を作った記録（収益0円）",
       "url": "https://shinpoyo.com/blog/2026-11-26-ai-record.html",
