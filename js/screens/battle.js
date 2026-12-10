@@ -1,432 +1,202 @@
-// 3 デートスポット対決画面（5 ターン同時公開バトル）
-// プレイヤーはアプローチPt の範囲で何枚でもデートスポットへ予約でき、
-// 「アピール！」を押すとライバルと同時公開で解決される。
+// 4人パーティ（ヒーロー応援枠＋3人デートメンバー）シンプル対戦画面
+// 自分のターン：行動できる味方1人をタップ → ねらう相手1人をタップ！
+// 試合中1回だけ、下のヒーローバーから「★ 必殺アピール」をいつでも発動できる。
 
-import { RULES, SPOT_MAP, TAGS, KEYWORDS } from '../rules.js';
-import { CARD_MAP, cardStats } from '../cards.js';
-import { cpuDeck } from '../cpus.js';
+import { HERO_MAP, SPOT_MAP, TAGS, SKILLS } from '../rules.js';
+import { cpuParty, cpuLeader } from '../cpus.js';
 import {
   createBattle,
-  beginTurn,
+  canAct,
+  actableSlots,
   legalTargets,
-  resolveTurn,
+  previewDamage,
+  actUnit,
+  useHeroSp,
   surrender,
-  computeBoard,
   snapUnit,
-  cloneState,
 } from '../engine.js';
-import { planTurn } from '../ai.js';
+import { chooseMove } from '../ai.js';
 import { shortText } from '../text.js';
-import { bigCard, handCard, spotUnitTile } from '../ui/cardview.js';
+import { photoHTML } from '../art.js';
+import { battleMemberTile } from '../ui/cardview.js';
 import { showCardDetail } from '../ui/detail.js';
 import { ICON } from '../ui/icons.js';
-import { el, esc, anim, wait, dur, openSheet, confirmBox, burst, centerOf, motion, toast } from '../ui/dom.js';
+import { el, esc, anim, wait, dur, openSheet, confirmBox, burst, centerOf, motion } from '../ui/dom.js';
 import { sfx } from '../audio.js';
 import { cpuFace } from './select.js';
 
-const SPOTS = [0, 1, 2];
+const SLOTS = [0, 1, 2];
 
 function vmFrom(st) {
-  const board = computeBoard(st);
   return {
     turn: st.turn,
-    board,
-    players: st.players.map((p, i) => ({
-      energy: p.energy,
-      maxEnergy: p.maxEnergy,
-      deckN: p.deck.length,
-      handN: p.hand.length,
-      hand: i === 0 ? p.hand.map((c) => ({ ...c })) : [],
-      spots: p.spots.map((list) => list.map((u) => snapUnit(u))),
+    round: st.round,
+    active: st.active,
+    players: st.players.map((p) => ({
+      spUsed: p.spUsed,
+      units: p.units.map((u) => snapUnit(u)),
     })),
   };
 }
 
-export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
-  const first = Math.random() < 0.5 ? 0 : 1;
-  const st = createBattle({ decks: [deck, cpuDeck(cpu)], first });
+export default function battleScreen(root, { cpu, heroId, party, spotId, mode, stage }, app) {
+  const hero = HERO_MAP[heroId];
+  const rivalLeader = cpuLeader(cpu);
+  const spot = SPOT_MAP[spotId];
+  const st = createBattle({
+    parties: [party, cpuParty(cpu)],
+    heroes: [hero, rivalLeader],
+    spotId,
+    first: 0, // プレイヤー先行で気持ちよく開始
+  });
   let vm = vmFrom(st);
-  let phase = 'intro'; // intro | plan | resolve | over
+  let phase = 'intro'; // intro | me | cpu | over
   let busy = true;
-  let sel = null; // 選択中の手札カード k
-  let plans = []; // [{ k, card, spot, cost }] このターンの予約プレイ
+  let selSlot = null; // 選択中の味方スロット (0|1|2)
   let alive = true;
   let surrendered = false;
 
+  const myMatchCount = st.players[0].units.filter((u) => u.heroMatch).length;
+  const heroTag = TAGS[hero.tag];
+
   root.innerHTML = `
-  <div class="bt">
+  <div class="bt bt-v3">
     <header class="bt-bar op">
-      <div class="bt-op-who" data-rival>${cpuFace(cpu, 'sm')}<div class="pn"><b>${esc(cpu.name)}</b>${mode === 'challenge' ? `<small>${stage + 1}/5戦目</small>` : ''}</div></div>
-      <div class="bt-score" data-score>
-        <span class="bt-turn-pill" data-turn>T 1/${RULES.turns}</span>
-        <div class="bt-tally" data-tally></div>
-      </div>
-      <div class="bt-cnt">
-        <span class="cnt" title="相手の手札">${ICON.hand}<b data-handn="1"></b></span>
-        <span class="cnt" title="相手の山札">${ICON.deck}<b data-deckn="1"></b></span>
+      <div class="bt-op-who" data-rival>${cpuFace(cpu, 'sm')}<div class="pn"><b>${esc(cpu.name)}</b>${mode === 'challenge' ? `<small>${stage + 1}/5戦目</small>` : `<small>${esc(cpu.title)}</small>`}</div></div>
+      <div class="bt-rv-sp" data-sp-op>
+        <span>★ ${esc(cpu.sp.name)}</span>
       </div>
       <button class="icon-btn sm" type="button" data-act="menu" aria-label="メニュー">${ICON.menu}</button>
       <p class="say" data-say hidden></p>
     </header>
 
-    <div class="spots-arena" data-arena>
-      ${SPOTS.map((si) => {
-        const def = SPOT_MAP[st.spots[si].id];
-        return `<div class="spot-col" data-spot="${si}" style="--sc:${def.color}">
-          <div class="sp-side op">
-            <div class="sp-units op" data-units="1-${si}"></div>
-          </div>
-          <div class="sp-mid" data-spot-info="${si}">
-            <div class="sp-score-row op">
-              <span class="sp-score op" data-sc="1-${si}">0</span>
-              <span class="sp-chem op" data-chem="1-${si}" hidden></span>
-            </div>
-            <div class="sp-card">
-              <div class="sp-title"><span class="sp-em">${def.emoji}</span><b>${esc(def.name)}</b></div>
-              <p class="sp-desc">${esc(def.desc)}</p>
-            </div>
-            <div class="sp-score-row me">
-              <span class="sp-score me" data-sc="0-${si}">0</span>
-              <span class="sp-chem me" data-chem="0-${si}" hidden></span>
-            </div>
-          </div>
-          <div class="sp-side me">
-            <div class="sp-units me" data-units="0-${si}"></div>
-            <div class="sp-ev-row" data-evs="${si}"></div>
-          </div>
-        </div>`;
-      }).join('')}
-    </div>
+    <div class="arena-v3">
+      <div class="party-row op" data-row="1"></div>
 
-    <div class="bt-mid">
-      <div class="bt-staged" data-staged-global></div>
-      <p class="log" data-log></p>
-    </div>
-
-    <div class="bt-bar me">
-      <div class="bt-pi">
-        <span class="bt-en-lbl">アプローチPt</span>
-        <div class="gems" data-gems="0"></div>
+      <div class="bt-spot-strip" style="--sc:${spot.color}" data-act="spot-info" role="button" tabindex="0">
+        <span class="bs-em">${spot.emoji}</span>
+        <div class="bs-tx">
+          <b>${esc(spot.name)}</b>
+          <span>${esc(spot.desc)}</span>
+        </div>
+        <span class="bs-turn" data-turn>R 1</span>
       </div>
-      <div class="bt-cnt"><span class="cnt" title="山札">${ICON.deck}<b data-deckn="0"></b></span></div>
-      <button class="btn undo-plan" type="button" data-act="clear-plan" hidden aria-label="予約をすべて取り消す">${ICON.undo}</button>
-      <button class="btn end" type="button" data-act="end" disabled>アピール！</button>
+
+      <div class="party-row me" data-row="0"></div>
     </div>
 
-    <div class="bt-sel" data-sel hidden></div>
-    <div class="hand" data-hand></div>
+    <div class="bt-sel-v3" data-sel></div>
+
+    <footer class="hero-bar" style="--hc:${hero.color};--tc:${heroTag?.color || '#ff3b6b'}">
+      <div class="hb-face" data-act="hero-info" role="button" tabindex="0">
+        ${photoHTML(hero.art, { eager: true })}
+        <span class="hb-em">${heroTag?.emoji || ''}</span>
+      </div>
+      <div class="hb-info" data-act="hero-info">
+        <div class="hb-nm"><b>${esc(hero.name)}</b><span class="hb-match${myMatchCount ? ' on' : ''}">💖 相性×${myMatchCount}</span></div>
+        <p>${esc(hero.sp.desc)}</p>
+      </div>
+      <button class="btn sp-btn" type="button" data-act="hero-sp" disabled>
+        ${ICON.star}<span><b>必殺</b><small>${esc(hero.sp.name)}</small></span>
+      </button>
+    </footer>
+
     <div class="fxl" data-fx></div>
   </div>`;
 
   const Q = (s) => root.querySelector(s);
   const fx = Q('[data-fx]');
-  const handRow = Q('[data-hand]');
-  const selBox = Q('[data-sel]');
   const P = (i) => vm.players[i];
-  const who = (p) => (p === 0 ? 'あなた' : cpu.name);
-
-  // ------------------------------------------------------------ 予約計算・プレビュー
-
-  function stagedKeys() {
-    return new Set(plans.map((x) => x.k));
-  }
-
-  function spentEnergy() {
-    return plans.reduce((acc, x) => acc + x.cost, 0);
-  }
-
-  function energyLeft() {
-    return Math.max(0, P(0).energy - spentEnergy());
-  }
-
-  function stagedUnitCounts() {
-    const out = [0, 0, 0];
-    for (const x of plans) {
-      if (x.spot !== null && cardStats(x.card.id, x.card.sup).type === 'unit') out[x.spot]++;
-    }
-    return out;
-  }
-
-  function handIndex(k) {
-    return st.players[0].hand.findIndex((c) => c.k === k);
-  }
-
-  /** 予約中ユニットを仮配置したときの盤面プレビューを計算（相性マッチ・スポット補正も即反映） */
-  function previewState() {
-    if (phase !== 'plan' || !plans.length) {
-      return { board: vm.board, stagedUnits: [[], [], []] };
-    }
-    const sim = cloneState(st);
-    const stagedMeta = [];
-    plans.forEach((x, idx) => {
-      const s = cardStats(x.card.id, x.card.sup);
-      if (s.type !== 'unit' || x.spot === null) return;
-      const u = {
-        uid: -(idx + 1),
-        k: x.k,
-        id: s.id,
-        sup: !!x.card.sup,
-        owner: 0,
-        spot: x.spot,
-        name: s.name,
-        tag: s.tag,
-        cost: s.cost,
-        base: s.power,
-        perm: 0,
-        power: s.power,
-        kw: [...s.kw],
-        fx: s.fx.map((f) => ({ ...f })),
-        token: false,
-      };
-      sim.players[0].spots[x.spot].push(u);
-      stagedMeta.push({ planIdx: idx, u });
-    });
-    const board = computeBoard(sim);
-    const stagedUnits = [[], [], []];
-    for (const m of stagedMeta) {
-      stagedUnits[m.u.spot].push({ planIdx: m.planIdx, unit: snapUnit(m.u) });
-    }
-    // 既存味方のオーラ・常時補正後の魅力もプレビュー反映
-    const liveMyUnits = sim.players[0].spots.map((list) => list.filter((u) => u.uid > 0).map((u) => snapUnit(u)));
-    return { board, stagedUnits, liveMyUnits };
-  }
 
   // ------------------------------------------------------------ 描画
 
-  function renderTopScore(board) {
+  function tileEl(p, slot) {
+    return root.querySelector(`.bm-tile[data-p="${p}"][data-slot="${slot}"]`);
+  }
+
+  function renderRows() {
+    const canMe = phase === 'me' && !busy;
+    const legal = canMe && selSlot !== null ? legalTargets(st, 0, selSlot) : [];
+    const selUnit = selSlot !== null ? st.players[0].units[selSlot] : null;
+    const isAoe = !!(selUnit && selUnit.skill.op === 'sweep');
+    const rawDmg = canMe && selUnit ? previewDamage(st, 0, selUnit) : null;
+
+    // 相手 3 人
+    Q('[data-row="1"]').innerHTML = SLOTS.map((slot) => {
+      const u = P(1).units[slot];
+      const targetable = canMe && legal.includes(slot);
+      let dmgHint = null;
+      if (targetable && rawDmg !== null) {
+        const eff = u.guard && selUnit?.skill.op !== 'snipe' ? Math.max(1, Math.ceil(rawDmg / 2)) : rawDmg;
+        dmgHint = eff;
+      }
+      return battleMemberTile(u, { targetable, aoeTarget: targetable && isAoe, dmgHint });
+    }).join('');
+
+    // 自分 3 人
+    Q('[data-row="0"]').innerHTML = SLOTS.map((slot) => {
+      const u = P(0).units[slot];
+      const actOk = canMe && canAct(st, 0, slot);
+      return battleMemberTile(u, { canAct: actOk, selected: selSlot === slot });
+    }).join('');
+  }
+
+  function renderBars() {
     const t = Q('[data-turn]');
-    const turnNum = Math.max(1, vm.turn);
-    const isFinal = vm.turn >= RULES.turns;
-    t.textContent = isFinal ? `最終 ${turnNum}/${RULES.turns}` : `T ${turnNum}/${RULES.turns}`;
-    t.classList.toggle('final', isFinal);
-    const w0 = board.wins[0];
-    const w1 = board.wins[1];
-    Q('[data-tally]').innerHTML = `<span class="me${w0 > w1 ? ' lead' : ''}">あなた<b>${w0}</b></span><i>-</i><span class="op${w1 > w0 ? ' lead' : ''}"><b>${w1}</b>${esc(cpu.name)}</span>`;
+    t.textContent = `R ${vm.round}`;
+    t.classList.toggle('mine', vm.active === 0);
+
+    const opSp = Q('[data-sp-op]');
+    opSp.classList.toggle('used', P(1).spUsed);
+    opSp.innerHTML = P(1).spUsed ? '<span>必殺 使用済</span>' : `<span>★ ${esc(cpu.sp.name)}</span>`;
+
+    const spBtn = Q('[data-act="hero-sp"]');
+    const canSp = phase === 'me' && !busy && !P(0).spUsed;
+    spBtn.disabled = !canSp;
+    spBtn.classList.toggle('used', P(0).spUsed);
+    spBtn.classList.toggle('ready', canSp);
+    spBtn.innerHTML = P(0).spUsed
+      ? `${ICON.check}<span><b>使用済</b><small>必殺</small></span>`
+      : `${ICON.star}<span><b>必殺！</b><small>${esc(hero.sp.name)}</small></span>`;
   }
 
-  function renderGems() {
-    const pl = P(0);
-    const rem = phase === 'plan' ? energyLeft() : pl.energy;
-    const total = Math.max(1, pl.maxEnergy);
-    let h = '';
-    for (let i = 0; i < total; i++) {
-      const cls = i < rem ? 'on' : i < pl.energy ? 'used' : '';
-      h += `<i class="${cls}"></i>`;
-    }
-    Q('[data-gems="0"]').innerHTML = `${h}<b>${rem}<small>/${pl.maxEnergy}</small></b>`;
-  }
-
-  function renderCounts() {
-    Q('[data-deckn="0"]').textContent = P(0).deckN;
-    Q('[data-deckn="1"]').textContent = P(1).deckN;
-    Q('[data-handn="1"]').textContent = P(1).handN;
-  }
-
-  function fmtChem(chem) {
-    if (!chem || chem.bonus <= 0) return '';
-    const em = chem.tags.map((x) => TAGS[x.tag]?.emoji || '').join('');
-    return `💖${em}+${chem.bonus}`;
-  }
-
-  function renderSpot(si, pv = null, popUid = null) {
-    const preview = pv || previewState();
-    const bSpot = preview.board.spots[si];
-    const col = root.querySelector(`.spot-col[data-spot="${si}"]`);
-    col.classList.toggle('win-me', bSpot.winner === 0);
-    col.classList.toggle('win-op', bSpot.winner === 1);
-
-    // スコア & 相性マッチバッジ
-    const sc0 = Q(`[data-sc="0-${si}"]`);
-    const sc1 = Q(`[data-sc="1-${si}"]`);
-    const hasStaged = phase === 'plan' && plans.some((x) => x.spot === si);
-    sc0.textContent = bSpot.p0;
-    sc1.textContent = bSpot.p1;
-    sc0.classList.toggle('lead', bSpot.winner === 0);
-    sc1.classList.toggle('lead', bSpot.winner === 1);
-    sc0.classList.toggle('proj', hasStaged);
-
-    const ch0 = Q(`[data-chem="0-${si}"]`);
-    const ch1 = Q(`[data-chem="1-${si}"]`);
-    const t0 = fmtChem(bSpot.chem0);
-    const t1 = fmtChem(bSpot.chem1);
-    ch0.textContent = t0;
-    ch0.hidden = !t0;
-    ch1.textContent = t1;
-    ch1.hidden = !t1;
-
-    // 相手ユニット
-    const opWrap = Q(`[data-units="1-${si}"]`);
-    const opUnits = P(1).spots[si];
-    opWrap.innerHTML = opUnits.map((u) => spotUnitTile(u)).join('')
-      + Array.from({ length: Math.max(0, RULES.slotsPerSpot - opUnits.length) }, () => '<div class="sp-empty" aria-hidden="true"></div>').join('');
-
-    // 自分ユニット（確定＋予約）
-    const meWrap = Q(`[data-units="0-${si}"]`);
-    const baseMe = preview.liveMyUnits ? preview.liveMyUnits[si] : P(0).spots[si];
-    const stagedMe = preview.stagedUnits ? preview.stagedUnits[si] : [];
-    const filled = baseMe.length + stagedMe.length;
-    meWrap.innerHTML = baseMe.map((u) => spotUnitTile(u)).join('')
-      + stagedMe.map((s) => spotUnitTile(s.unit, { staged: true, planIdx: s.planIdx })).join('')
-      + Array.from({ length: Math.max(0, RULES.slotsPerSpot - filled) }, () => '<div class="sp-empty" aria-hidden="true"></div>').join('');
-
-    // スポット対象イベントの予約チップ
-    const evWrap = Q(`[data-evs="${si}"]`);
-    const spotEvs = phase === 'plan'
-      ? plans.map((x, idx) => ({ x, idx })).filter(({ x }) => x.spot === si && cardStats(x.card.id, x.card.sup).type === 'spell')
-      : [];
-    evWrap.innerHTML = spotEvs
-      .map(({ x, idx }) => `<button class="sp-ev-staged" type="button" data-unstage="${idx}">💌 ${esc(CARD_MAP[x.card.id].name)}<span>×</span></button>`)
-      .join('');
-
-    if (popUid !== null) {
-      const tile = col.querySelector(`.sp-unit[data-uid="${popUid}"]`);
-      if (tile) {
-        anim(tile, [
-          { transform: 'translateY(-14px) scale(.55)', opacity: 0 },
-          { transform: 'translateY(0) scale(1.1)', opacity: 1, offset: 0.65 },
-          { transform: 'scale(1)', opacity: 1 },
-        ], { duration: 280, easing: 'ease-out' });
-      }
-    }
-  }
-
-  function renderGlobalStaged() {
-    const wrap = Q('[data-staged-global]');
-    const items = phase === 'plan'
-      ? plans.map((x, idx) => ({ x, idx })).filter(({ x }) => x.spot === null)
-      : [];
-    wrap.innerHTML = items
-      .map(({ x, idx }) => `<button class="sp-ev-staged global" type="button" data-unstage="${idx}">💌 ${esc(CARD_MAP[x.card.id].name)}<span>×</span></button>`)
-      .join('');
-    wrap.hidden = !items.length;
-  }
-
-  function playableCard(card) {
-    if (phase !== 'plan' || busy) return false;
-    const hi = handIndex(card.k);
-    if (hi < 0) return false;
-    return legalTargets(st, 0, hi, stagedUnitCounts(), energyLeft()).length > 0;
-  }
-
-  function renderHand(enterK = null) {
-    const staged = stagedKeys();
-    const visible = P(0).hand.filter((c) => !staged.has(c.k));
-    const remE = phase === 'plan' ? energyLeft() : P(0).energy;
-    handRow.innerHTML = visible
-      .map((c) => {
-        const s = cardStats(c.id, c.sup);
-        const can = playableCard(c);
-        const cls = [can ? 'can' : 'dim', sel === c.k ? 'sel' : '', s.cost > remE ? 'poor' : ''].filter(Boolean).join(' ');
-        return handCard(c, { cls });
-      })
-      .join('');
-    layoutHand();
-    if (enterK) {
-      const c = handRow.querySelector(`[data-k="${CSS.escape(enterK)}"]`);
-      if (c) anim(c, [{ transform: 'translateY(36px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
-    }
-    updateActionBtns();
-  }
-
-  function layoutHand() {
-    const cards = [...handRow.children];
-    const n = cards.length;
-    if (!n) return;
-    const W = handRow.clientWidth;
-    const cw = cards[0].offsetWidth;
-    const gap = 6;
-    let ov = gap;
-    if (n > 1 && n * cw + (n - 1) * gap > W) ov = (W - n * cw) / (n - 1);
-    handRow.style.setProperty('--ov', `${ov}px`);
-  }
-
-  function updateActionBtns() {
-    const b = Q('[data-act="end"]');
-    const clr = Q('[data-act="clear-plan"]');
-    const canAct = phase === 'plan' && !busy;
-    b.disabled = !canAct;
-    const isFinal = vm.turn >= RULES.turns;
-    b.textContent = isFinal ? '最終アピール！' : 'アピール！';
-    b.classList.toggle('final', isFinal);
-    clr.hidden = !canAct || !plans.length;
-    const staged = stagedKeys();
-    const anyLeft = canAct && P(0).hand.some((c) => !staged.has(c.k) && playableCard(c));
-    b.classList.toggle('pulse', canAct && !anyLeft);
-  }
-
-  function renderTargets() {
-    for (const col of root.querySelectorAll('.spot-col')) col.classList.remove('tgt');
-    const cur = selected();
-    if (!cur || phase !== 'plan' || busy) return [];
-    const ts = legalTargets(st, 0, cur.hi, stagedUnitCounts(), energyLeft());
-    for (const t of ts) {
-      if (t.kind === 'spot') {
-        root.querySelector(`.spot-col[data-spot="${t.spot}"]`)?.classList.add('tgt');
-      }
-    }
-    return ts;
-  }
-
-  function selected() {
-    if (!sel) return null;
-    if (stagedKeys().has(sel)) return null;
-    const hi = handIndex(sel);
-    if (hi < 0) return null;
-    return { hi, card: st.players[0].hand[hi] };
-  }
-
-  function renderSel() {
-    const cur = selected();
-    if (!cur) {
-      selBox.hidden = true;
-      selBox.innerHTML = '';
+  function renderPrompt(customLog = null) {
+    const box = Q('[data-sel]');
+    if (customLog) {
+      box.innerHTML = `<div class="bt-hint-bar log-mode"><p>${esc(customLog)}</p></div>`;
       return;
     }
-    const c = cur.card;
-    const s = cardStats(c.id, c.sup);
-    const t = TAGS[c.tag];
-    const remE = energyLeft();
-    const ts = phase === 'plan' && !busy ? legalTargets(st, 0, cur.hi, stagedUnitCounts(), remE) : [];
-    let hint = '';
-    let globalOk = false;
-    if (phase !== 'plan') hint = '公開中…';
-    else if (s.cost > remE) hint = `アプローチPtが足りません（あと ${s.cost - remE}）`;
-    else if (s.type === 'unit') hint = ts.length ? '出すデートスポットをタップ（予約されます）' : 'すべてのスポットが満員です';
-    else if (s.target === 'spot') hint = '効果を使うデートスポットをタップ';
-    else {
-      hint = '「予約する」で発動予定にセット';
-      globalOk = ts.length > 0;
+    if (phase === 'me' && !busy) {
+      if (selSlot !== null) {
+        const u = st.players[0].units[selSlot];
+        const sk = SKILLS[u.skill.op] || SKILLS.strike;
+        const aoe = u.skill.op === 'sweep';
+        const hasGuard = legalTargets(st, 0, selSlot).every((s) => st.players[1].units[s].guard) && u.skill.op !== 'snipe' && !aoe;
+        box.innerHTML = `<div class="bt-hint-bar picked" style="--tc:${TAGS[u.tag]?.color || '#ff3b6b'}">
+          <div class="bh-tx">
+            <b>${TAGS[u.tag]?.emoji || ''}${esc(u.name)} <small>${esc(sk.badge)}</small></b>
+            <span>${esc(shortText(u.id, u.sup))}</span>
+          </div>
+          ${aoe
+            ? '<button class="btn primary sm" type="button" data-act="fire-aoe">全員へアピール！</button>'
+            : `<span class="bh-cta">${hasGuard ? '🛡️ガード中の相手をタップ' : 'ねらう相手をタップ！'}</span>`}
+        </div>`;
+      } else {
+        box.innerHTML = '<div class="bt-hint-bar"><p><b>あなたのターン！</b> 下の 3 人から行動するメンバーをタップ</p></div>';
+      }
+      return;
     }
-    selBox.innerHTML = `<div class="sel-in" style="--tc:${t?.color || '#ff3b6b'}">
-      <div class="sel-tx">
-        <b><span class="sel-em">${t?.emoji || ''}</span>${esc(s.name)}${c.sup ? `<span class="sp">${ICON.star}</span>` : ''}</b>
-        <p>${esc(shortText(c.id, c.sup) || 'シンプルな魅力で勝負するタイプ')}</p>
-        <p class="hint">${hint}</p>
-      </div>
-      <div class="sel-bt">
-        <button class="btn sm" type="button" data-act="detail" aria-label="詳しく">${ICON.info}</button>
-        ${globalOk ? `<button class="btn primary sm" type="button" data-act="stage-global">予約する</button>` : ''}
-      </div>
-    </div>`;
-    selBox.hidden = false;
+    if (phase === 'cpu') {
+      box.innerHTML = `<div class="bt-hint-bar"><p>${esc(cpu.name)}が考え中…</p></div>`;
+    } else {
+      box.innerHTML = '<div class="bt-hint-bar"><p>デート対決スタート！</p></div>';
+    }
   }
 
-  function renderAll() {
-    const pv = previewState();
-    renderTopScore(pv.board);
-    renderGems();
-    renderCounts();
-    for (const si of SPOTS) renderSpot(si, pv);
-    renderGlobalStaged();
-    renderHand();
-    renderTargets();
-    renderSel();
-  }
-
-  function setLog(text) {
-    const lg = Q('[data-log]');
-    lg.textContent = text;
-    anim(lg, [{ opacity: 0.2, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 150 });
+  function renderAll(customLog = null) {
+    renderRows();
+    renderBars();
+    renderPrompt(customLog);
   }
 
   let sayTimer = 0;
@@ -436,20 +206,10 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     b.hidden = false;
     anim(b, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.4)', raw: true });
     clearTimeout(sayTimer);
-    sayTimer = setTimeout(() => {
-      b.hidden = true;
-    }, ms);
+    sayTimer = setTimeout(() => { b.hidden = true; }, ms);
   }
 
-  // ------------------------------------------------------------ 演出ヘルパー
-
-  function unitEl(uid) {
-    return root.querySelector(`.sp-unit[data-uid="${uid}"]`);
-  }
-
-  function spotEl(si) {
-    return root.querySelector(`.spot-col[data-spot="${si}"]`);
-  }
+  // ------------------------------------------------------------ 演出
 
   function popupOn(elm, html, cls) {
     if (!elm) return;
@@ -459,22 +219,22 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     p.style.top = `${c.y}px`;
     fx.append(p);
     anim(p, [
-      { transform: 'translate(-50%, -25%) scale(.5)', opacity: 0 },
-      { transform: 'translate(-50%, -70%) scale(1.12)', opacity: 1, offset: 0.28 },
-      { transform: 'translate(-50%, -88%) scale(1)', opacity: 1, offset: 0.72 },
-      { transform: 'translate(-50%, -125%) scale(.95)', opacity: 0 },
-    ], { duration: 860 }).then(() => p.remove());
+      { transform: 'translate(-50%, -20%) scale(.5)', opacity: 0 },
+      { transform: 'translate(-50%, -70%) scale(1.16)', opacity: 1, offset: 0.25 },
+      { transform: 'translate(-50%, -90%) scale(1)', opacity: 1, offset: 0.72 },
+      { transform: 'translate(-50%, -130%) scale(.95)', opacity: 0 },
+    ], { duration: 880 }).then(() => p.remove());
   }
 
-  function shake(elm, n = 5) {
+  function shake(elm, n = 6) {
     if (!elm || motion.reduce) return;
     anim(elm, [
       { transform: 'translate(0,0)' },
-      { transform: `translate(${-n}px, 1px)` },
-      { transform: `translate(${n}px, -1px)` },
+      { transform: `translate(${-n}px, 2px)` },
+      { transform: `translate(${n}px, -2px)` },
       { transform: `translate(${-n / 2}px, 0)` },
       { transform: 'translate(0,0)' },
-    ], { duration: 250 });
+    ], { duration: 260 });
   }
 
   function flash(elm, cls) {
@@ -485,190 +245,158 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     setTimeout(() => elm.classList.remove(cls), dur(520));
   }
 
-  async function banner(text, cls = '') {
-    const b = el(`<div class="banner ${cls}"><span>${text}</span></div>`);
+  async function lunge(fromP, fromSlot, toP, toSlot, aoe = false) {
+    const a = tileEl(fromP, fromSlot);
+    if (!a) return;
+    let dx = 0;
+    let dy = fromP === 0 ? -42 : 42;
+    if (!aoe) {
+      const b = tileEl(toP, toSlot);
+      if (b) {
+        const ca = centerOf(a, root);
+        const cb = centerOf(b, root);
+        dx = (cb.x - ca.x) * 0.45;
+        dy = (cb.y - ca.y) * 0.45;
+      }
+    }
+    a.classList.add('attacking');
+    await anim(a, [
+      { transform: 'none' },
+      { transform: `translate(${-dx * 0.1}px, ${-dy * 0.1}px) scale(1.05)`, offset: 0.3 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1.1)` },
+    ], { duration: 220, easing: 'cubic-bezier(.5,0,.9,.6)' });
+    sfx(aoe ? 'spell' : 'hit');
+    anim(a, [{ transform: `translate(${dx}px, ${dy}px) scale(1.1)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' })
+      .then(() => a.classList.remove('attacking'));
+  }
+
+  async function banner(text, sub = '', cls = '') {
+    const b = el(`<div class="banner ${cls}"><span>${text}</span>${sub ? `<small>${sub}</small>` : ''}</div>`);
     fx.append(b);
     await anim(b, [{ transform: 'translate(-50%, -50%) scaleY(0)', opacity: 0 }, { transform: 'translate(-50%, -50%) scaleY(1)', opacity: 1 }], { duration: 150, easing: 'ease-out' });
-    await wait(440);
+    await wait(sub ? 640 : 420);
     await anim(b, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
     b.remove();
   }
 
-  async function revealCard(card, p) {
-    const box = el(`<div class="reveal ${p === 1 ? 'op' : 'me'}">${bigCard(card.id, card.sup, { quote: false })}</div>`);
-    fx.append(box);
-    await anim(box, [{ transform: 'translate(-50%, -50%) scale(.45)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: 190, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
-    await wait(p === 1 ? 520 : 340);
-    await anim(box, [{ opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.86)' }], { duration: 140, fill: 'forwards' });
-    box.remove();
-  }
-
   // ------------------------------------------------------------ イベント再生
-
-  function findVmUnit(p, spot, uid) {
-    return P(p).spots[spot]?.find((u) => u.uid === uid) || null;
-  }
 
   async function show(e) {
     switch (e.t) {
-      case 'turn': {
-        vm.turn = e.turn;
-        renderTopScore(vm.board);
-        sfx('turn');
-        const label = e.turn >= RULES.turns ? `最終ターン ${e.turn}/${RULES.turns}` : `ターン ${e.turn}/${RULES.turns}`;
-        setLog(e.turn >= RULES.turns ? '最終ターン！勝負を決めよう' : `ターン ${e.turn}：カードを出したいスポットに予約しよう`);
-        await banner(label, e.turn >= RULES.turns ? 'final' : 'me');
+      case 'heroSp': {
+        P(e.p).spUsed = true;
+        renderBars();
+        sfx('super');
+        renderPrompt(`★ ${e.hero}の必殺「${e.name}」！`);
+        const rr = root.getBoundingClientRect();
+        burst(fx, rr.width / 2, rr.height * (e.p === 0 ? 0.65 : 0.32), { n: 22, spread: rr.width * 0.6, life: 900 });
+        await banner(`★ ${esc(e.hero)}：${esc(e.name)}！`, esc(e.desc), e.p === 0 ? 'me' : 'op');
         break;
       }
-      case 'energy':
-        P(e.p).energy = e.energy;
-        P(e.p).maxEnergy = e.max;
-        if (e.p === 0) renderGems();
-        break;
-      case 'draw':
-        P(e.p).deckN = e.deck;
-        P(e.p).handN = e.hand;
-        renderCounts();
-        if (e.p === 0) {
-          P(0).hand.push({ ...e.card });
-          renderHand(e.card.k);
-          sfx('draw');
-          await wait(160);
-        }
-        break;
-      case 'play': {
-        P(e.p).energy = e.energy;
-        if (e.p === 0) {
-          P(0).hand = P(0).hand.filter((c) => c.k !== e.card.k);
-          renderGems();
-          renderHand();
-        } else {
-          P(1).handN = Math.max(0, P(1).handN - 1);
-          renderCounts();
-        }
-        const m = CARD_MAP[e.card.id];
-        const spName = e.spot !== null ? SPOT_MAP[st.spots[e.spot].id].name : '全スポット';
-        setLog(`${who(e.p)}：「${m.name}」→ ${spName}`);
-        sfx(m.type === 'spell' ? 'spell' : 'play');
-        const col = e.spot !== null ? spotEl(e.spot) : null;
-        col?.classList.add('aim');
-        if (e.p === 1 || m.type === 'spell') {
-          await revealCard(e.card, e.p);
-        } else {
-          await wait(140);
-        }
-        col?.classList.remove('aim');
+      case 'act': {
+        renderPrompt(`${e.name}のアピール！`);
+        await lunge(e.p, e.slot, 1 - e.p, e.target, e.aoe);
         break;
       }
-      case 'summon': {
-        P(e.p).spots[e.spot].push({ ...e.unit });
-        renderSpot(e.spot, { board: vm.board }, e.unit.uid);
-        if (e.token) sfx('play');
-        await wait(e.token ? 180 : 220);
+      case 'guardBreak': {
+        const u = P(e.p).units[e.slot];
+        u.guard = false;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
+        sfx('block');
+        popupOn(elm, '🛡️半減！', 'tag blue');
+        await wait(140);
         break;
       }
-      case 'spotTrigger': {
-        const col = spotEl(e.spot);
-        const card = col?.querySelector('.sp-card');
-        flash(card, 'glow');
-        popupOn(card, esc(e.label), 'tag gold');
-        sfx('buff');
-        await wait(240);
+      case 'damage': {
+        const u = P(e.p).units[e.slot];
+        u.hp = e.hp;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
+        shake(elm);
+        flash(elm, 'hurt');
+        popupOn(elm, `-${e.n}`, 'dmg');
+        await wait(180);
+        break;
+      }
+      case 'ko': {
+        const elm = tileEl(e.p, e.slot);
+        sfx('death');
+        popupOn(elm, 'DOWN!', 'tag purple');
+        if (elm) {
+          await anim(elm, [
+            { transform: 'scale(1)', filter: 'brightness(1.4)' },
+            { transform: 'scale(.92)', filter: 'grayscale(1) brightness(.7)' },
+          ], { duration: 280 });
+        }
+        P(e.p).units[e.slot].alive = false;
+        P(e.p).units[e.slot].guard = false;
+        renderRows();
+        await wait(160);
+        break;
+      }
+      case 'heal': {
+        const u = P(e.p).units[e.slot];
+        u.hp = e.hp;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
+        flash(elm, 'glow');
+        sfx('heal');
+        popupOn(elm, `+${e.n}`, 'heal');
+        await wait(160);
         break;
       }
       case 'buff': {
-        const u = findVmUnit(e.p, e.spot, e.uid);
-        if (u) {
-          u.power = e.power;
-          renderSpot(e.spot, { board: vm.board });
-        }
-        const elm = unitEl(e.uid);
+        const u = P(e.p).units[e.slot];
+        u.atk = e.atk;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
         flash(elm, 'glow');
-        popupOn(elm || spotEl(e.spot), `+${e.n}`, 'buff');
         sfx('buff');
-        await wait(170);
+        popupOn(elm, `魅力+${e.n}`, 'buff');
+        await wait(160);
         break;
       }
       case 'debuff': {
-        const u = findVmUnit(e.p, e.spot, e.uid);
-        if (u) {
-          u.power = e.power;
-          renderSpot(e.spot, { board: vm.board });
-        }
-        const elm = unitEl(e.uid);
-        shake(elm);
-        flash(elm, 'hurt');
-        popupOn(elm || spotEl(e.spot), `-${e.n}`, 'dmg');
-        sfx('hit');
-        await wait(170);
+        const u = P(e.p).units[e.slot];
+        u.debuff = e.debuff;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
+        sfx('freeze');
+        popupOn(elm, `魅力-${e.n}`, 'tag purple');
+        await wait(160);
         break;
       }
-      case 'guardBlock': {
-        const elm = unitEl(e.uid);
-        popupOn(elm || spotEl(e.spot), '鉄壁ガード', 'tag blue');
+      case 'guard': {
+        const u = P(e.p).units[e.slot];
+        u.guard = true;
+        renderRows();
+        const elm = tileEl(e.p, e.slot);
         sfx('block');
-        await wait(210);
+        popupOn(elm, '🛡️ガード', 'tag blue');
+        await wait(150);
         break;
       }
-      case 'destroy': {
-        const elm = unitEl(e.uid);
-        sfx('death');
-        popupOn(elm || spotEl(e.spot), '退場！', 'tag purple');
-        if (elm) {
-          await anim(elm, [
-            { transform: 'scale(1)', opacity: 1 },
-            { transform: 'scale(.35) rotate(10deg)', opacity: 0 },
-          ], { duration: 280, easing: 'ease-in', fill: 'forwards' });
-        }
-        P(e.p).spots[e.spot] = P(e.p).spots[e.spot].filter((u) => u.uid !== e.uid);
-        renderSpot(e.spot, { board: vm.board });
-        await wait(120);
+      case 'refresh': {
+        for (const u of P(e.p).units) u.rest = false;
+        renderRows();
+        popupOn(Q(`[data-row="${e.p}"]`), '全員行動OK！', 'tag gold');
+        await wait(180);
         break;
       }
-      case 'move': {
-        P(e.p).spots[e.from] = P(e.p).spots[e.from].filter((u) => u.uid !== e.uid);
-        P(e.p).spots[e.to].push({ ...e.unit });
-        renderSpot(e.from, { board: vm.board });
-        renderSpot(e.to, { board: vm.board }, e.uid);
-        sfx('swipe');
-        popupOn(unitEl(e.uid) || spotEl(e.to), '移動！', 'tag gold');
-        await wait(220);
+      case 'spotTick': {
+        const strip = Q('.bt-spot-strip');
+        flash(strip, 'glow');
+        renderPrompt(e.label);
+        popupOn(strip, esc(e.label), 'tag gold');
+        await wait(240);
         break;
       }
-      case 'nextEnergy': {
-        const anchor = e.p === 0 ? Q('.bt-bar.me') : Q('.bt-bar.op');
-        popupOn(anchor, `次T Pt+${e.n}`, 'tag blue');
-        sfx('buff');
-        await wait(190);
-        break;
-      }
-      case 'kw': {
-        const u = findVmUnit(e.p, e.spot, e.uid);
-        if (u && !u.kw.includes(e.kw)) {
-          u.kw.push(e.kw);
-          renderSpot(e.spot, { board: vm.board });
-        }
-        popupOn(unitEl(e.uid) || spotEl(e.spot), KEYWORDS[e.kw].name, 'tag gold');
-        sfx('buff');
-        await wait(190);
-        break;
-      }
-      case 'scores': {
-        const prev = vm.board;
-        vm.board = e.board;
-        renderTopScore(vm.board);
-        for (const si of SPOTS) {
-          const oldChem = prev?.spots?.[si]?.chem0?.bonus || 0;
-          const newChem = e.board.spots[si].chem0.bonus;
-          renderSpot(si, { board: vm.board });
-          if (newChem > oldChem) {
-            const scEl = Q(`[data-sc="0-${si}"]`);
-            sfx('like');
-            popupOn(scEl, `💖 相性 +${newChem}`, 'tag pink');
-            const c = centerOf(scEl, root);
-            burst(fx, c.x, c.y, { n: 10, cls: 'spark pink', spread: 54, life: 680 });
-          }
-        }
+      case 'turn': {
+        vm.turn = e.turn;
+        vm.round = e.round;
+        vm.active = e.p;
+        renderBars();
         break;
       }
       case 'end':
@@ -689,122 +417,128 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     renderAll();
   }
 
-  // ------------------------------------------------------------ 予約操作・ターン進行
+  // ------------------------------------------------------------ 進行
 
-  function selectCard(k) {
-    sel = sel === k ? null : k;
-    if (sel) sfx('select');
-    renderHand();
-    renderTargets();
-    renderSel();
-  }
-
-  function stagePlay(card, spot) {
-    const s = cardStats(card.id, card.sup);
-    plans.push({ k: card.k, card, spot, cost: s.cost });
-    sel = null;
-    sfx(s.type === 'spell' ? 'spell' : 'play');
-    const spName = spot !== null ? SPOT_MAP[st.spots[spot].id].name : '全体';
-    setLog(`予約：「${s.name}」→ ${spName}（タップで取消）`);
+  function enterMyTurn() {
+    phase = 'me';
+    busy = false;
+    // 行動できる味方が 1 人だけなら自動選択してさらに時短！
+    const avail = actableSlots(st, 0);
+    selSlot = avail.length === 1 ? avail[0] : null;
     renderAll();
   }
 
-  function unstage(idx) {
-    if (phase !== 'plan' || busy) return;
-    if (idx < 0 || idx >= plans.length) return;
-    const removed = plans.splice(idx, 1)[0];
-    sfx('undo');
-    setLog(`「${CARD_MAP[removed.card.id].name}」を手札にもどしました`);
-    renderAll();
-  }
-
-  function clearPlans() {
-    if (phase !== 'plan' || busy || !plans.length) return;
-    plans = [];
-    sel = null;
-    sfx('undo');
-    setLog('予約をすべて取り消しました');
-    renderAll();
-  }
-
-  async function commitTurn() {
-    if (phase !== 'plan' || busy) return;
+  async function doMyAct(slot, targetSlot) {
+    if (phase !== 'me' || busy) return;
     busy = true;
-    phase = 'resolve';
-    sel = null;
-    const myPlans = plans.map((x) => ({ k: x.k, spot: x.spot }));
-    const cpuPlans = planTurn(st, 1, cpu.level);
-    plans = [];
+    selSlot = null;
     renderAll();
-    sfx('tap');
-    await banner(vm.turn >= RULES.turns ? '最終ターン オープン！' : 'オープン！', 'op');
+    await runEvents(() => actUnit(st, 0, slot, targetSlot));
     if (!alive) return;
-    await runEvents(() => resolveTurn(st, [myPlans, cpuPlans]));
+    if (st.winner !== null) return finish();
+    await cpuTurn();
+  }
+
+  async function doMyHeroSp() {
+    if (phase !== 'me' || busy || st.players[0].spUsed) return;
+    busy = true;
+    renderAll();
+    await runEvents(() => useHeroSp(st, 0));
     if (!alive) return;
-    if (st.winner !== null) {
-      await finish();
-      return;
-    }
-    await wait(240);
-    if (!alive) return;
-    await runEvents(() => beginTurn(st));
-    if (!alive) return;
-    phase = 'plan';
+    if (st.winner !== null) return finish();
     busy = false;
     renderAll();
+  }
+
+  async function cpuTurn() {
+    phase = 'cpu';
+    busy = true;
+    selSlot = null;
+    renderAll();
+    await wait(380);
+    if (!alive) return;
+    const mv = chooseMove(st, 1, cpu.level);
+    if (mv.useSp) {
+      await runEvents(() => useHeroSp(st, 1));
+      if (!alive) return;
+      if (st.winner !== null) return finish();
+      await wait(240);
+    }
+    if (mv.slot !== null && mv.target !== null) {
+      await runEvents(() => actUnit(st, 1, mv.slot, mv.target));
+      if (!alive) return;
+      if (st.winner !== null) return finish();
+    }
+    enterMyTurn();
   }
 
   async function finish() {
     if (phase === 'over') return;
     phase = 'over';
     busy = true;
-    sel = null;
-    plans = [];
+    selSlot = null;
     renderAll();
     const w = st.winner;
     if (!alive) return;
-    await wait(320);
+    await wait(280);
     if (w === 0) {
       sfx('win');
       say(cpu.lines.lose, 2600);
-    } else if (w === 1) {
-      sfx('lose');
-      say(cpu.lines.win, 2600);
     } else {
       sfx('lose');
+      if (w === 1) say(cpu.lines.win, 2600);
     }
     const box = el(`<div class="end-banner ${w === 0 ? 'win' : w === 1 ? 'lose' : 'draw'}"><b>${w === 0 ? 'WIN!' : w === 1 ? 'LOSE…' : 'DRAW'}</b></div>`);
     fx.append(box);
     await anim(box, [
       { transform: 'translate(-50%, -50%) scale(.3) rotate(-8deg)', opacity: 0 },
       { transform: 'translate(-50%, -50%) scale(1) rotate(-4deg)', opacity: 1 },
-    ], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.4)', raw: true });
+    ], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.4)', raw: true });
     if (w === 0) {
       const r = root.getBoundingClientRect();
       burst(fx, r.width / 2, r.height / 2, { n: 26, spread: r.width * 0.55, life: 1100 });
     }
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 1450));
     if (!alive) return;
-    app.battleDone({ cpu, mode, winner: w, st, deck, surrendered });
+    app.battleDone({ cpu, heroId, mode, winner: w, st, party, spotId, surrendered });
   }
 
-  // ------------------------------------------------------------ スポット詳細・メニュー
+  // ------------------------------------------------------------ シート・メニュー
 
-  function showSpotSheet(si) {
-    const def = SPOT_MAP[st.spots[si].id];
-    const pv = previewState();
-    const b = pv.board.spots[si];
-    const c0 = fmtChem(b.chem0) || 'なし';
-    const c1 = fmtChem(b.chem1) || 'なし';
-    openSheet(`<div class="spot-detail" style="--sc:${def.color}">
-      <div class="sd-head"><span class="sd-em">${def.emoji}</span><div><h2>${esc(def.name)}</h2><p>${esc(def.desc)}</p></div></div>
-      <div class="sd-scores">
-        <div class="me"><span>あなた</span><b>${b.p0}</b><small>相性：${c0}</small></div>
-        <div class="op"><span>${esc(cpu.name)}</span><b>${b.p1}</b><small>相性：${c1}</small></div>
-      </div>
-      <p class="muted small">同じ趣味タグを 2 人そろえると +${RULES.pairBonus[2]}、3 人で +${RULES.pairBonus[3]}（1 スポット最大 ${RULES.slotsPerSpot} 人）</p>
+  function showSpotSheet() {
+    openSheet(`<div class="spot-detail" style="--sc:${spot.color}">
+      <div class="sd-head"><span class="sd-em">${spot.emoji}</span><div><h2>${esc(spot.name)}</h2><p>${esc(spot.desc)}</p></div></div>
+      <p class="muted small">今日のデート場所の効果は、試合開始時または毎ラウンド終了時に両陣営へ適用されます。</p>
       <button class="btn primary wide" type="button" data-x>とじる</button>
-    </div>`, { label: def.name });
+    </div>`, { label: spot.name });
+  }
+
+  function showHeroSheet() {
+    openSheet(`<div class="spot-detail" style="--sc:${hero.color}">
+      <div class="sd-head">
+        <div class="hb-face lg">${photoHTML(hero.art, { eager: true })}</div>
+        <div><h2>${esc(hero.name)}（リーダー）</h2><p>${esc(hero.passive)}</p></div>
+      </div>
+      <div class="hsk sp">
+        <span class="hsk-lbl">${ICON.star} 必殺アピール（試合中 1 回）</span>
+        <b>${esc(hero.sp.name)}</b>
+        <p>${esc(hero.sp.desc)}</p>
+      </div>
+      <p class="muted small">必殺アピールは自分のターン中、通常メンバーの行動とは別枠でいつでも使えます。</p>
+      <button class="btn primary wide" type="button" data-x>とじる</button>
+    </div>`, { label: hero.name });
+  }
+
+  function showRules() {
+    return openSheet(`<h2>デート対決のルール（超シンプル！）</h2>
+      <div class="howto">
+        <p><b>相手の 3 人のハートを全員 0</b> にしたら勝ち！</p>
+        <p>自分のターンにやることは <b>「下の 3 人から 1 人タップ → ねらう相手を 1 人タップ」</b> だけ！</p>
+        <p>行動したメンバーは次のターンだけ<b>休憩中</b>になります（残り 1 人になったら連続行動OK）。</p>
+        <p><b>🛡️ガード</b>中の相手がいるときは、その人を優先してねらいます（ダメージ半減）。<b>貫通</b>スキルなら無視できます。</p>
+        <p>下のリーダーバーにある <b>★ 必殺アピール</b> は試合中 1 回だけ、自分のターンにいつでも追加発動できます！</p>
+      </div>
+      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '対戦のルール' });
   }
 
   function openMenu() {
@@ -829,133 +563,88 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
       } else if (m === 'rules') {
         showRules();
       } else if (m === 'give') {
-        const ok = await confirmBox('こうさんしますか？', mode === 'challenge' ? '負けになり、連勝チャレンジは終わります。' : 'この対戦は負けになります。', 'こうさん', 'やめる', true);
+        const ok = await confirmBox('こうさんしますか？', mode === 'challenge' ? '負けになり、5人抜きチャレンジは終わります。' : 'この対戦は負けになります。', 'こうさん', 'やめる', true);
         if (!ok) return;
         await sh.close();
         if (phase === 'over') return;
         surrendered = true;
         busy = true;
-        plans = [];
         if (alive) await runEvents(() => surrender(st, 0));
         finish();
       }
     });
   }
 
-  function showRules() {
-    return openSheet(`<h2>3 デートスポット対決のルール</h2>
-      <div class="howto">
-        <p><b>全 ${RULES.turns} ターン</b>終了時に、<b>3 つのデートスポット</b>のうち多くを制圧した方の勝ち！（同数なら合計魅力で決着）</p>
-        <p>毎ターン<b>アプローチPt</b>が 1 → 2 → 3 → 4 → 5 と増えます。手札を選んで出したいスポットをタップすると<b>予約</b>されます（予約したメンバーはタップで取り消しOK）。</p>
-        <p><b>「アピール！」</b>を押すと、相手と<b>同時公開</b>で結果が決まります。</p>
-        <p><b>💖 相性マッチ</b>：同じスポットに<b>同じ趣味タグ（☕/🍸/🏃/✨/💼）が 2 人で魅力 +${RULES.pairBonus[2]}、3 人で +${RULES.pairBonus[3]}</b>！</p>
-        <p>スポット名をタップすると、その場所のルールとスコア内訳が見られます。</p>
-      </div>
-      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '対戦のルール' });
-  }
-
-  // ------------------------------------------------------------ 入力イベント
+  // ------------------------------------------------------------ 入力
 
   let lpTimer = 0;
   let lpFired = false;
-  handRow.addEventListener('pointerdown', (e) => {
-    const hc = e.target.closest('.card.hand');
-    if (!hc) return;
+  root.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest('.bm-tile');
+    if (!t) return;
     clearTimeout(lpTimer);
     lpFired = false;
     lpTimer = setTimeout(() => {
-      const c = P(0).hand.find((x) => x.k === hc.dataset.k);
-      if (c) {
+      const u = P(+t.dataset.p).units[+t.dataset.slot];
+      if (u) {
         lpFired = true;
-        showCardDetail(c.id, c.sup);
+        showCardDetail(u.id, u.sup, { unit: u });
       }
     }, 520);
   });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) handRow.addEventListener(ev, () => clearTimeout(lpTimer));
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(ev, () => clearTimeout(lpTimer));
 
   root.addEventListener('click', (e) => {
-    // 予約イベントチップの取消
-    const un = e.target.closest('[data-unstage]');
-    if (un) {
-      unstage(+un.dataset.unstage);
-      return;
-    }
-    // 予約メンバーの取消
-    const stg = e.target.closest('.sp-unit[data-staged]');
-    if (stg) {
-      unstage(+stg.dataset.staged);
-      return;
-    }
-
     const a = e.target.closest('[data-act]');
     if (a) {
       const act = a.dataset.act;
-      if (act === 'end') {
-        commitTurn();
-      } else if (act === 'clear-plan') {
-        clearPlans();
-      } else if (act === 'menu') {
-        sfx('tap');
-        openMenu();
-      } else if (act === 'detail') {
-        const cur = selected();
-        if (cur) showCardDetail(cur.card.id, cur.card.sup);
-      } else if (act === 'stage-global') {
-        const cur = selected();
-        if (cur && phase === 'plan' && !busy) {
-          const ts = legalTargets(st, 0, cur.hi, stagedUnitCounts(), energyLeft());
-          if (ts.some((x) => x.kind === 'global')) stagePlay(cur.card, null);
-        }
+      if (act === 'menu') { sfx('tap'); openMenu(); }
+      else if (act === 'spot-info') { sfx('tap'); showSpotSheet(); }
+      else if (act === 'hero-info') { sfx('tap'); showHeroSheet(); }
+      else if (act === 'hero-sp') { doMyHeroSp(); }
+      else if (act === 'fire-aoe' && selSlot !== null) {
+        const tgts = legalTargets(st, 0, selSlot);
+        if (tgts.length) doMyAct(selSlot, tgts[0]);
       }
       return;
     }
 
-    const hc = e.target.closest('.card.hand');
-    if (hc) {
-      if (lpFired) {
-        lpFired = false;
-        return;
-      }
-      if (phase === 'over') return;
-      selectCard(hc.dataset.k);
-      return;
-    }
+    const tile = e.target.closest('.bm-tile');
+    if (tile) {
+      if (lpFired) { lpFired = false; return; }
+      const p = +tile.dataset.p;
+      const slot = +tile.dataset.slot;
+      const u = P(p).units[slot];
+      if (!u) return;
 
-    // スポットタップ（カード選択中なら配置・発動予約、未選択なら詳細表示）
-    const col = e.target.closest('.spot-col');
-    if (col) {
-      const si = +col.dataset.spot;
-      const cur = selected();
-      if (cur && phase === 'plan' && !busy) {
-        const ts = legalTargets(st, 0, cur.hi, stagedUnitCounts(), energyLeft());
-        const hit = ts.find((x) => x.kind === 'spot' && x.spot === si);
-        if (hit) {
-          stagePlay(cur.card, si);
-          return;
-        }
-        const s = cardStats(cur.card.id, cur.card.sup);
-        sfx('error');
-        if (s.cost > energyLeft()) toast('アプローチPtが足りません');
-        else if (s.type === 'spell' && s.target !== 'spot') toast('「予約する」ボタンから発動をセットしてね');
-        else toast('このスポットは満員（3人まで）です');
-        return;
-      }
-
-      const uEl = e.target.closest('.sp-unit[data-uid]');
-      if (uEl) {
-        const uid = +uEl.dataset.uid;
-        const found = [...P(0).spots[si], ...P(1).spots[si]].find((u) => u.uid === uid);
-        if (found) {
+      if (p === 0 && phase === 'me' && !busy) {
+        if (canAct(st, 0, slot)) {
+          selSlot = selSlot === slot ? null : slot;
+          if (selSlot !== null) sfx('select');
+          else sfx('tap');
+          renderAll();
+        } else {
           sfx('tap');
-          showCardDetail(found.id, found.sup, { unit: found });
+          showCardDetail(u.id, u.sup, { unit: u });
+        }
+        return;
+      }
+
+      if (p === 1 && phase === 'me' && !busy && selSlot !== null) {
+        const tgts = legalTargets(st, 0, selSlot);
+        if (tgts.includes(slot)) {
+          doMyAct(selSlot, slot);
+          return;
+        }
+        if (u.alive) {
+          sfx('error');
+          renderPrompt('🛡️ ガード中の相手を先にねらおう！');
           return;
         }
       }
 
-      if (e.target.closest('[data-spot-info]')) {
-        sfx('tap');
-        showSpotSheet(si);
-      }
+      sfx('tap');
+      showCardDetail(u.id, u.sup, { unit: u });
       return;
     }
 
@@ -964,16 +653,10 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     }
   });
 
-  const onResize = () => layoutHand();
-  window.addEventListener('resize', onResize);
-
   // ------------------------------------------------------------ 開始演出
 
   (async () => {
     renderAll();
-    [...handRow.children].forEach((c, i) => {
-      anim(c, [{ transform: 'translateY(50px) scale(.65)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, delay: 70 * i, easing: 'ease-out', fill: 'backwards' });
-    });
     say(cpu.lines.start, 2400);
     if (!app.s.tips.battle) {
       app.s.tips.battle = true;
@@ -981,21 +664,19 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
       const sh = showRules();
       await sh.closed;
     } else {
-      await wait(460);
+      await wait(420);
     }
     if (!alive) return;
-    await runEvents(() => beginTurn(st));
+    sfx('turn');
+    await banner(`${spot.emoji} ${esc(spot.name)}`, esc(spot.desc), 'me');
     if (!alive) return;
-    phase = 'plan';
-    busy = false;
-    renderAll();
+    enterMyTurn();
   })();
 
   return {
     unmount() {
       alive = false;
       clearTimeout(sayTimer);
-      window.removeEventListener('resize', onResize);
     },
   };
 }

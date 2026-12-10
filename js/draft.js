@@ -1,124 +1,116 @@
-// 出会い（16 枚スワイプ・最大 12 枚獲得・SUPER LIKE 2 回）の進行ロジック
-// 状態はそのまま JSON で保存できる形にしている
+// 出会い（10 人スワイプ）のロジック。画面には触らない
+// ・同じプロフィールは 1 回しか出ない（リアルなマッチングアプリ体験）
+// ・選んだヒーローと同じ趣味タグの人は少し出会いやすくなる
 
-import { RULES, DRAFT, RARITIES } from './rules.js';
-import { draftPool, CARD_MAP } from './cards.js';
-import { mulberry32, pickWeighted, clamp } from './util.js';
+import { RULES, DRAFT } from './rules.js';
+import { CARD_MAP, draftPool, rarityWeight } from './cards.js';
+import { mulberry32, pickWeighted } from './util.js';
 
-// 1〜5 コスト帯のバランス（低 1-2: 46%、中 3: 30%、高 4-5: 24%）
-const BUCKET_TARGET = [0.46, 0.30, 0.24];
-const bucketOf = (cost) => (cost <= 2 ? 0 : cost <= 3 ? 1 : 2);
+function drawNext(d, pool, rnd) {
+  const usedIds = new Set([...d.ownedIds, ...d.shownIds]);
+  let cands = pool.filter((c) => !usedIds.has(c.id));
+  if (!cands.length) cands = pool.filter((c) => !d.shownIds.includes(c.id));
+  if (!cands.length) cands = pool;
+
+  const weights = cands.map((c) => {
+    let w = rarityWeight(c);
+    if (d.heroTag && c.tag === d.heroTag) w *= 1.45;
+    return w;
+  });
+  const picked = pickWeighted(cands, weights, rnd);
+  d.shownIds.push(picked.id);
+  return { id: picked.id, k: `${d.seed.toString(36)}-${d.seq++}` };
+}
 
 /**
- * @param {object} cfg DRAFT か BONUS_DRAFT
- * @param {object} o
- * @param {number} o.seed
- * @param {string[]} [o.unlocked] 報酬で解放されたカード
- * @param {Array<{id}>} [o.owned] すでに持っているカード（ボーナス出会いで同名上限を数える）
+ * 出会いの状態を作る
+ * @param {{size:number, maxPicks:number, supers:number, undos:number}} cfg
+ * @param {{seed?:number, unlocked?:string[], owned?:Array<{id:string}>, heroTag?:string}} o
  */
-export function createDraft(cfg = DRAFT, { seed = 1, unlocked = [], owned = [] } = {}) {
-  return {
+export function createDraft(cfg = DRAFT, o = {}) {
+  const seed = (o.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0)) >>> 0;
+  const rnd = mulberry32(seed);
+  const pool = draftPool(o.unlocked || []);
+  const ownedIds = (o.owned || []).filter((c) => !c.filler).map((c) => c.id);
+  const d = {
+    seed,
     size: cfg.size,
     maxPicks: cfg.maxPicks,
-    supers: cfg.supers,
     supersMax: cfg.supers,
+    supers: cfg.supers,
     undos: cfg.undos,
-    seed: seed >>> 0,
-    unlocked: [...unlocked],
-    owned: owned.map((c) => c.id),
-    queue: [],
+    heroTag: o.heroTag || null,
+    ownedIds,
+    shownIds: [],
+    seq: 0,
+    cards: [],
     index: 0,
     picks: [],
     log: [],
     done: false,
   };
-}
-
-function generate(d) {
-  const i = d.queue.length;
-  const rnd = mulberry32((d.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
-  const pool = draftPool(d.unlocked);
-  const have = {};
-  for (const id of d.owned) have[id] = (have[id] || 0) + 1;
-  for (const p of d.picks) have[p.id] = (have[p.id] || 0) + 1;
-  const tier = {};
-  for (const c of pool) tier[c.rarity] = (tier[c.rarity] || 0) + 1;
-  const buckets = [0, 0, 0];
-  let spells = 0;
-  // 獲得済みタグが少し出やすくなると相性ビルドが楽しい（微ブースト）
-  const tagHave = {};
-  for (const p of d.picks) {
-    const t = CARD_MAP[p.id]?.tag;
-    if (t && t !== 'event') tagHave[t] = (tagHave[t] || 0) + 1;
+  for (let i = 0; i < cfg.size; i++) {
+    d.cards.push(drawNext(d, pool, rnd));
   }
-  for (const q of d.queue) {
-    const c = CARD_MAP[q.id];
-    buckets[bucketOf(c.cost)]++;
-    if (c.type === 'spell') spells++;
-  }
-  const last = d.queue[i - 1]?.id;
-  const weights = pool.map((c) => {
-    if ((have[c.id] || 0) >= RULES.maxCopies) return 0;
-    if (c.id === last) return 0;
-    let w = RARITIES[c.rarity].weight / tier[c.rarity];
-    const b = bucketOf(c.cost);
-    w *= clamp(BUCKET_TARGET[b] / ((buckets[b] + 1) / (i + 3)), 0.5, 2);
-    if (c.type === 'spell') w *= clamp(0.22 / ((spells + 1) / (i + 4)), 0.5, 2);
-    if (c.tag !== 'event' && tagHave[c.tag]) w *= 1 + Math.min(0.45, tagHave[c.tag] * 0.14);
-    return w;
-  });
-  const c = pickWeighted(pool, weights, rnd) || pool[Math.floor(rnd() * pool.length)];
-  d.queue.push({ id: c.id, k: `d${d.seed.toString(36)}-${i}` });
+  return d;
 }
 
-/** いま提示しているカード（終わっていれば null） */
-export function current(d) {
-  if (d.done) return null;
-  while (d.queue.length <= d.index) generate(d);
-  return d.queue[d.index];
-}
-
-export const canLike = (d) => !d.done && d.picks.length < d.maxPicks;
-export const canSuper = (d) => canLike(d) && d.supers > 0;
+export const current = (d) => (d.done ? null : d.cards[d.index] ?? null);
+export const canSuper = (d) => !d.done && d.supers > 0 && d.picks.length < d.maxPicks;
 export const remaining = (d) => Math.max(0, d.size - d.index);
 
-/**
- * 今のカードを決める
- * @param {'like'|'nope'|'super'} action
- * @returns {{card, action}|null}
- */
+/** LIKE / NOPE / SUPER LIKE を決める */
 export function decide(d, action) {
-  const c = current(d);
-  if (!c) return null;
+  if (d.done) return null;
+  const entry = current(d);
+  if (!entry) return null;
   if (action === 'super' && !canSuper(d)) return null;
-  if (action === 'like' && !canLike(d)) return null;
-  if (action !== 'nope') {
-    d.picks.push({ id: c.id, sup: action === 'super', k: c.k });
+  if (action === 'like' && d.picks.length >= d.maxPicks) return null;
+
+  let pick = null;
+  if (action === 'like' || action === 'super') {
+    pick = { id: entry.id, sup: action === 'super', k: entry.k };
+    d.picks.push(pick);
     if (action === 'super') d.supers--;
   }
-  d.log.push({ i: d.index, a: action });
+  d.log.push({ a: action, entry, pick });
   d.index++;
   if (d.index >= d.size || d.picks.length >= d.maxPicks) d.done = true;
-  return { card: c, action };
+  return { action, entry, pick, done: d.done };
 }
 
-/** ひとつ前にもどす */
+/** 1 つ前にもどす */
 export function undo(d) {
   if (d.undos <= 0 || !d.log.length) return null;
   const last = d.log.pop();
-  if (last.a !== 'nope') {
-    const k = d.queue[last.i].k;
-    const idx = d.picks.findIndex((p) => p.k === k);
-    if (idx >= 0) d.picks.splice(idx, 1);
-    if (last.a === 'super') d.supers++;
-  }
-  d.index = last.i;
+  d.index--;
   d.done = false;
   d.undos--;
+  if (last.pick) {
+    d.picks.pop();
+    if (last.a === 'super') d.supers++;
+  }
   return last;
 }
 
-/** 途中で終える */
+/** とちゅうで終わらせる */
 export function finish(d) {
   d.done = true;
+}
+
+export function copyCount(picks, id) {
+  return picks.filter((p) => p.id === id).length;
+}
+
+export function maxCopiesOk(picks) {
+  const m = {};
+  for (const p of picks) {
+    m[p.id] = (m[p.id] || 0) + 1;
+    if (m[p.id] > RULES.maxCopies) return false;
+  }
+  return true;
+}
+
+export function cardOf(entry) {
+  return entry ? CARD_MAP[entry.id] : null;
 }

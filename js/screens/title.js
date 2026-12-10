@@ -1,6 +1,6 @@
 // タイトル画面（マッチングアプリ風ホーム）
 
-import { DRAFT, RULES } from '../rules.js';
+import { DRAFT, RULES, HERO_MAP } from '../rules.js';
 import { CARDS, COLLECTIBLE } from '../cards.js';
 import { CPUS } from '../cpus.js';
 import { thumbCard } from '../ui/cardview.js';
@@ -15,12 +15,15 @@ function pick(list) {
 export default function titleScreen(root, params, app) {
   const s = app.s;
   const pool = CARDS.filter((c) => !c.token && (!c.reward || s.unlocked.includes(c.id)));
-  const center = pick(pool.filter((c) => c.rarity === 'SSR'));
-  const left = pick(pool.filter((c) => c.rarity === 'SR' && c.type === 'unit'));
-  const right = pick(pool.filter((c) => (c.rarity === 'R' || c.rarity === 'N') && c.type === 'unit' && c.id !== left.id));
+  const srPool = pool.filter((c) => c.rarity === 'SR' || c.rarity === 'SSR');
+  const center = pick(srPool.length ? srPool : pool);
+  const others = pool.filter((c) => c.id !== center.id);
+  const left = pick(others);
+  const right = pick(others.filter((c) => c.id !== left.id));
   const got = COLLECTIBLE.filter((c) => s.dex.got[c.id]).length;
   const beaten = CPUS.filter((c) => s.beaten.includes(c.id)).length;
-  const hasDeck = !!s.current;
+  const cur = s.current;
+  const curHero = cur ? HERO_MAP[cur.heroId] : null;
 
   root.innerHTML = `
     <div class="ttl-top">
@@ -41,16 +44,16 @@ export default function titleScreen(root, params, app) {
         <span class="brand-ico" aria-hidden="true">${ICON.heart}</span>
         <h1 class="logo"><span class="l1">SWIPE</span><span class="l2">DECK</span></h1>
       </div>
-      <p class="tag">スワイプで出会って、3つのデートスポットを制覇。</p>
+      <p class="tag">ヒーローと 3 人のデート相手で、ライバルに挑む。</p>
     </div>
     <nav class="ttl-menu">
       ${s.run ? `<button class="btn green big" type="button" data-act="resume">${ICON.play}<span>つづきから<small>${esc(app.runLabel())}</small></span></button>` : ''}
-      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプチャレンジ<small>${DRAFT.size} 人の出会いから、${RULES.deckSize} 枚デッキを作る</small></span></button>
-      <button class="btn blue big${hasDeck ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>CPUバトル<small>${hasDeck ? `「${esc(s.current.name)}」で ${RULES.turns} ターン対決` : 'まずはスワイプでデッキを作ろう'}</small></span></button>
-      <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>連勝チャレンジ<small>${RULES.deckSize} 枚デッキで 5 人抜きをめざす</small></span></button>
+      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプで出会う<small>ヒーロー選択 → ${DRAFT.size} 人スワイプ → ${RULES.partySize} 人連れていく</small></span></button>
+      <button class="btn blue big${cur ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>デート対決（CPU）<small>${cur ? `${esc(curHero?.name || '')}チーム（候補 ${cur.pool.length} 人）で挑戦` : 'まずはスワイプで仲間を見つけよう'}</small></span></button>
+      <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>5 人抜きチャレンジ<small>新しい出会いからライバル 5 人に連続挑戦</small></span></button>
     </nav>
     <div class="ttl-sub">
-      <button type="button" class="sub-btn" data-act="deck">${ICON.deck}<span>デッキ</span></button>
+      <button type="button" class="sub-btn" data-act="deck">${ICON.deck}<span>マッチ候補</span></button>
       <button type="button" class="sub-btn" data-act="dex">${ICON.book}<span>図鑑</span></button>
       <button type="button" class="sub-btn" data-act="help">${ICON.question}<span>あそびかた</span></button>
     </div>`;
@@ -62,18 +65,18 @@ export default function titleScreen(root, params, app) {
     switch (b.dataset.act) {
       case 'settings': app.openSettings(); break;
       case 'resume': app.resume(); break;
-      case 'swipe': app.startDraft('free'); break;
-      case 'streak': app.startDraft('challenge'); break;
+      case 'swipe': app.startNew('free'); break;
+      case 'streak': app.startNew('challenge'); break;
       case 'cpu':
-        if (!hasDeck) {
-          toast('まずはスワイプチャレンジで、デッキを作ろう');
+        if (!cur) {
+          toast('まずは「スワイプで出会う」で仲間を見つけよう');
           return;
         }
         app.go('select');
         break;
       case 'deck':
-        if (!hasDeck) {
-          toast('まだデッキがありません。スワイプチャレンジで作ろう');
+        if (!cur) {
+          toast('まだマッチ候補がいません。スワイプで出会おう');
           return;
         }
         app.go('deck', { from: 'title', mode: 'free' });

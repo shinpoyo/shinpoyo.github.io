@@ -1,106 +1,77 @@
-// CPU の思考（3 デートスポット同時ターン用）
-// 自分の手札とエネルギーから、そのターンに出すカードの組み合わせ（最大 3 枚）を探索して最善手を選ぶ。
-// easy は少しゆらぎあり、normal は堅実、hard は複数枚コンボまでしっかり読む。
+// CPU の思考（3人パーティ＋リーダー必殺用）
+// easy は素直＆ランダム寄り、normal は堅実、hard は撃破・回復・必殺タイミングまで読む
 
-import { RULES, SPOT_MAP } from './rules.js';
-import { cardStats } from './cards.js';
-import { computeBoard, legalTargets, resolveTurn, cloneState } from './engine.js';
+import { actableSlots, legalTargets, actUnit, useHeroSp, aliveUnits, cloneState } from './engine.js';
 
-function evalBoard(st, pi) {
-  const b = computeBoard(st);
-  const myWins = b.wins[pi];
-  const opWins = b.wins[1 - pi];
-  const myTot = b.totals[pi];
-  const opTot = b.totals[1 - pi];
-  const late = st.turn >= RULES.turns ? 1.5 : st.turn >= 4 ? 1.2 : 0.85;
-
-  let sc = (myWins - opWins) * 18 * late + (myTot - opTot) * 1.4;
-
-  // 各スポットの接戦・過剰投資・将来の伸びを評価
-  for (let si = 0; si < RULES.spots; si++) {
-    const s = b.spots[si];
-    const diff = pi === 0 ? s.p0 - s.p1 : s.p1 - s.p0;
-    const chem = pi === 0 ? s.chem0.bonus : s.chem1.bonus;
-    sc += chem * 0.6;
-    if (diff > 0) sc += Math.min(diff, 6) * 0.55; // リードは価値があるが過剰リードは薄い
-    else if (diff < 0) sc += Math.max(diff, -8) * 0.3;
-
-    // 成長・沼らせ・ルーフトップの将来価値（残りターン分）
-    const rem = Math.max(0, RULES.turns - st.turn);
-    if (rem > 0) {
-      const def = SPOT_MAP[st.spots[si].id];
-      for (const u of st.players[pi].spots[si]) {
-        if (u.kw.includes('grow')) sc += rem * 1.2;
-        if (u.kw.includes('charm')) sc += rem * 0.9;
-        if (def.rule.op === 'endGrow') sc += rem * 0.8;
-      }
-    }
-  }
-
-  // 次ターンエネルギー増加・手札枚数も評価
-  sc += st.players[pi].nextBonus * 2.5 + st.players[pi].hand.length * 0.7;
-  return sc;
+function evalState(st, pi) {
+  if (st.winner === pi) return 1000;
+  if (st.winner === 1 - pi) return -1000;
+  const my = aliveUnits(st, pi);
+  const op = aliveUnits(st, 1 - pi);
+  const myHp = my.reduce((a, u) => a + u.hp, 0);
+  const opHp = op.reduce((a, u) => a + u.hp, 0);
+  const myAtk = my.reduce((a, u) => a + u.atk - u.debuff * 0.5, 0);
+  const opAtk = op.reduce((a, u) => a + u.atk - u.debuff * 0.5, 0);
+  const myGuard = my.filter((u) => u.guard).length;
+  const opGuard = op.filter((u) => u.guard).length;
+  return (my.length - op.length) * 28 + (myHp - opHp) * 2.2 + (myAtk - opAtk) * 2.0 + (myGuard - opGuard) * 4;
 }
 
-/** 1 ターン分の合法なプレイ列の候補を作る（エネルギー内、最大 maxCards 枚） */
-function buildPlans(st, pi, maxCards = 3) {
-  const p = st.players[pi];
-  const results = [[]]; // パスも候補
-  const seen = new Set(['']);
+/** リーダー必殺を今切るべきか判断 */
+export function shouldUseSp(st, pi, level = 'normal', rnd = Math.random) {
+  if (st.winner !== null || st.active !== pi || st.players[pi].spUsed) return false;
+  const my = aliveUnits(st, pi);
+  const op = aliveUnits(st, 1 - pi);
+  const hpRatio = my.reduce((a, u) => a + u.hp, 0) / Math.max(1, st.players[pi].units.reduce((a, u) => a + u.maxHp, 0));
 
-  function dfs(usedMask, energy, stagedCounts, plan) {
-    if (plan.length >= maxCards) return;
-    for (let hi = 0; hi < p.hand.length; hi++) {
-      if (usedMask & (1 << hi)) continue;
-      const card = p.hand[hi];
-      const s = cardStats(card.id, card.sup);
-      if (s.cost > energy) continue;
-      const tgts = legalTargets(st, pi, hi, stagedCounts, energy);
-      for (const t of tgts) {
-        const nextPlan = [...plan, { k: card.k, spot: t.spot }];
-        // 順序の違いによる爆発を防ぐキー
-        const sig = nextPlan.map((x) => `${x.k}@${x.spot}`).sort().join('|');
-        if (seen.has(sig)) continue;
-        seen.add(sig);
-        results.push(nextPlan);
-        if (results.length >= 64) return;
-        const nextCounts = [...stagedCounts];
-        if (s.type === 'unit' && t.spot !== null) nextCounts[t.spot]++;
-        dfs(usedMask | (1 << hi), energy - s.cost, nextCounts, nextPlan);
-        if (results.length >= 64) return;
-      }
-    }
+  if (level === 'easy') {
+    return st.round >= 3 && (hpRatio < 0.65 || rnd() < 0.35);
   }
-
-  dfs(0, p.energy, [0, 0, 0], []);
-  return results;
+  // 必殺で誰か落とせるなら即切る
+  const sim = cloneState(st);
+  useHeroSp(sim, pi);
+  if (sim.winner === pi || aliveUnits(sim, 1 - pi).length < op.length) return true;
+  if (level === 'normal') return st.round >= 2 && (hpRatio < 0.72 || st.round >= 3);
+  // hard: 2ラウンド目以降、盤面得が大きいか体力が減ったら発動
+  const gain = evalState(sim, pi) - evalState(st, pi);
+  return st.round >= 2 && (gain >= 22 || hpRatio < 0.75 || st.round >= 3);
 }
 
 /**
- * このターン CPU が出すプレイ列 [{k, spot}] を決める
- * （相手の今ターンの隠しプレイは見ない公平な思考）
+ * このターン CPU が行う行動を返す
+ * @returns {{ useSp:boolean, slot:number|null, target:number|null }}
  */
-export function planTurn(st, pi, level = 'normal', rnd = Math.random) {
-  if (st.winner !== null) return [];
-  const maxCards = level === 'easy' ? 1 : 3;
-  const plans = buildPlans(st, pi, maxCards);
-  if (plans.length <= 1) return [];
+export function chooseMove(st, pi, level = 'normal', rnd = Math.random) {
+  if (st.winner !== null || st.active !== pi) return { useSp: false, slot: null, target: null };
 
-  const scored = [];
-  for (const plan of plans) {
-    const sim = cloneState(st);
-    const both = pi === 0 ? [plan, []] : [[], plan];
-    resolveTurn(sim, both);
-    let score = evalBoard(sim, pi);
-    // エネルギーをまったく使わないのは基本損なのでペナルティ
-    if (!plan.length && st.players[pi].energy >= 1) score -= 3;
-    if (level === 'easy') score += (rnd() - 0.5) * 14;
-    else if (level === 'normal') score += (rnd() - 0.5) * 2.5;
-    else score += (rnd() - 0.5) * 0.4;
-    scored.push({ plan, score });
+  const useSp = shouldUseSp(st, pi, level, rnd);
+  const base = useSp ? cloneState(st) : st;
+  if (useSp) {
+    useHeroSp(base, pi);
+    if (base.winner !== null) return { useSp: true, slot: null, target: null };
   }
 
-  scored.sort((a, b) => b.score - a.score);
-  if (level === 'easy' && scored.length > 2 && rnd() < 0.45) return scored[Math.min(scored.length - 1, 1 + Math.floor(rnd() * 3))].plan;
-  return scored[0].plan;
+  const cands = [];
+  for (const slot of actableSlots(base, pi)) {
+    const tgts = legalTargets(base, pi, slot);
+    const u = base.players[pi].units[slot];
+    // 全体アピールはターゲットによる差がないので 1 候補で十分
+    const pickTgts = u.skill.op === 'sweep' ? tgts.slice(0, 1) : tgts;
+    for (const target of pickTgts) {
+      const sim = cloneState(base);
+      actUnit(sim, pi, slot, target);
+      let score = evalState(sim, pi);
+      if (level === 'easy') score += (rnd() - 0.5) * 28;
+      else if (level === 'normal') score += (rnd() - 0.5) * 6;
+      else score += (rnd() - 0.5) * 1.2;
+      cands.push({ slot, target, score });
+    }
+  }
+  if (!cands.length) return { useSp, slot: null, target: null };
+  cands.sort((a, b) => b.score - a.score);
+  if (level === 'easy' && cands.length > 1 && rnd() < 0.45) {
+    const pick = cands[Math.min(cands.length - 1, 1 + Math.floor(rnd() * 2))];
+    return { useSp, slot: pick.slot, target: pick.target };
+  }
+  return { useSp, slot: cands[0].slot, target: cands[0].target };
 }

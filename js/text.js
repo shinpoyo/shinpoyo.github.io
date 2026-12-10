@@ -1,102 +1,43 @@
-// カードの説明文をデータから作る（SUPER LIKE の強化もそのまま反映される）
+// キャラクターのスキル・SUPER LIKE の説明文をデータから生成する
 
-import { KEYWORDS, KW_ORDER, TAGS } from './rules.js';
+import { RULES, SKILLS } from './rules.js';
 import { CARD_MAP, cardStats } from './cards.js';
 
-const ON = { play: '登場時', ongoing: '常時', endTurn: '終了時' };
-
-function tokenLabel(id) {
-  const t = CARD_MAP[id];
-  return `${t.name}（魅力${t.power}）`;
-}
-
-function fxText(f, card) {
-  const tagName = TAGS[card.tag]?.name || '';
-  switch (f.op) {
-    case 'buffSpotAllies': return `このスポットの味方全員の魅力 +${f.n}`;
-    case 'buffOtherSpots': return `他スポットの味方全員の魅力 +${f.n}`;
-    case 'buffAllAllies': return `全スポットの味方全員の魅力 +${f.n}`;
-    case 'buffTagAll': return `場の「${tagName}」味方全員の魅力 +${f.n}`;
-    case 'debuffSpotEnemies': return `このスポットの相手全員の魅力 -${f.n}`;
-    case 'debuffAllEnemies': return `全スポットの相手全員の魅力 -${f.n}`;
-    case 'debuffStrongest': return `このスポットの最強の相手 1 人の魅力 -${f.n}`;
-    case 'destroyStrongest': return 'このスポットの最強の相手 1 人を退場させる';
-    case 'moveEnemy': return 'このスポットの相手 1 人を別スポットへ移動';
-    case 'summonHere': return `このスポットに ${tokenLabel(f.token)} を呼ぶ`;
-    case 'summonOther': return `他の空きスポット 1 つに ${tokenLabel(f.token)} を呼ぶ`;
-    case 'summonAll': return `空きのある全スポットに ${tokenLabel(f.token)} を呼ぶ`;
-    case 'draw': return `カードを ${f.n} 枚引く`;
-    case 'nextEnergy': return `次のターンのアプローチPt +${f.n}`;
-    case 'giveGuard': return '「鉄壁ガード」をあたえる';
-    // 常時
-    case 'soloBonus': return `このスポットに自分 1 人だけなら魅力 +${f.n}`;
-    case 'duoBonus': return `同スポットに「${tagName}」味方がいれば魅力 +${f.n}`;
-    case 'crowdBonus': return `同スポットの他の味方 1 人につき魅力 +${f.n}`;
-    case 'rivalBonus': return `同スポットの相手 1 人につき魅力 +${f.n}`;
-    case 'auraSpot': return `このスポットの他の味方全員の魅力 +${f.n}`;
-    case 'auraTag': return `場の他の「${tagName}」味方全員の魅力 +${f.n}`;
-    default: return f.op;
+/** スキルの 1 行説明 */
+export function skillLine(skill) {
+  if (!skill) return '相手 1 人に直球アピール';
+  const n = skill.n || 0;
+  switch (skill.op) {
+    case 'strike': return '相手 1 人に直球アピール';
+    case 'heavy': return `アピール＋相手の次の魅力 -${n}`;
+    case 'sweep': return `相手全員に ${n} ダメージの全体アピール`;
+    case 'heal': return `アピール＋味方全員のハート +${n}`;
+    case 'boost': return `アピール＋味方全員の魅力 +${n}`;
+    case 'guard': return 'アピール＋自分に🛡️ガード（被ダメ半減＆かばう）';
+    case 'combo': return `同じ趣味の味方かヒーローがいれば魅力 +${n}`;
+    case 'drain': return `アピール＋自分のハート +${n}`;
+    case 'snipe': return `相手の🛡️ガードを無視して +${n} アピール`;
+    default: return '相手 1 人にアピール';
   }
 }
 
-/** イベントの効果をまとめる */
-function spellText(fx, card) {
-  const out = [];
-  for (let i = 0; i < fx.length; i++) {
-    const f = fx[i];
-    const next = fx[i + 1];
-    if (f.op === 'buffSpotAllies' && next?.op === 'giveGuard') {
-      out.push(`選んだスポットの味方全員に魅力 +${f.n}＆「鉄壁ガード」`);
-      i++;
-    } else if (f.op === 'buffSpotAllies' && next?.op === 'draw') {
-      out.push(`選んだスポットの味方全員に魅力 +${f.n}、カードを ${next.n} 枚引く`);
-      i++;
-    } else {
-      out.push(fxText(f, card));
-    }
-  }
-  return out;
-}
-
-/** キーワードを決まった順に並べる */
-export function sortKw(kw) {
-  return [...kw].sort((a, b) => KW_ORDER.indexOf(a) - KW_ORDER.indexOf(b));
-}
-
-/**
- * カードの説明を行ごとに返す
- * @returns {{kw:string[], lines:string[]}}
- */
 export function describe(id, sup = false) {
   const s = cardStats(id, sup);
-  if (s.type === 'spell') return { kw: [], lines: spellText(s.fx, s) };
-  const lines = s.fx.map((f) => `${ON[f.on]}：${fxText(f, s)}`);
-  return { kw: sortKw(s.kw), lines };
+  const meta = SKILLS[s.skill?.op] || SKILLS.strike;
+  return {
+    badge: meta.badge,
+    name: meta.name,
+    line: skillLine(s.skill),
+  };
 }
 
-/** 1 行の短い説明（手札選択・ログなど） */
 export function shortText(id, sup = false) {
-  const d = describe(id, sup);
-  const kw = d.kw.map((k) => KEYWORDS[k].name).join('・');
-  return [kw, ...d.lines].filter(Boolean).join('／');
+  return describe(id, sup).line;
 }
 
-/** SUPER LIKE で何が強くなるか */
 export function superText(id) {
-  const base = CARD_MAP[id];
-  const e = base?.sl;
-  if (!e) return '';
-  const parts = [];
-  if (e.power) parts.push(`魅力+${e.power}`);
-  if (e.cost) parts.push(`コスト${e.cost}`);
-  if (e.kw) parts.push(`「${KEYWORDS[e.kw].name}」がつく`);
-  if (e.n) {
-    const f = (base.fx || []).find((x) => typeof x.n === 'number');
-    const what = !f ? '効果'
-      : f.op.startsWith('debuff') ? 'ダウン量'
-        : f.op === 'draw' ? '引く枚数'
-          : 'アップ量';
-    parts.push(`${what}+${e.n}`);
-  }
-  return parts.join('・');
+  const c = CARD_MAP[id];
+  const atk = c?.sl?.atk ?? RULES.superAtk;
+  const hp = c?.sl?.hp ?? RULES.superHp;
+  return `魅力 +${atk}・ハート +${hp}`;
 }

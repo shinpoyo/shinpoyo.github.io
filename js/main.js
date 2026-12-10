@@ -1,10 +1,10 @@
-// SWIPE DECK — 画面の切りかえと、ゲームの流れ（出会い → デッキ → 対戦 → リザルト）
+// SWIPE DECK — 画面遷移とゲームの流れ（ヒーロー選択 → 10人スワイプ → ライバル＆デート場所を見て3人選出 → バトル → リザルト）
 
-import { DRAFT, BONUS_DRAFT } from './rules.js';
+import { DRAFT, BONUS_DRAFT, HERO_MAP, SPOTS } from './rules.js';
 import { CPUS } from './cpus.js';
 import { createDraft } from './draft.js';
-import { autoPick, buildDeck, deckName } from './deck.js';
-import { computeBoard, findMvp } from './engine.js';
+import { autoParty, buildParty, partyName } from './deck.js';
+import { aliveUnits, findMvp } from './engine.js';
 import { randomSeed } from './util.js';
 import * as store from './store.js';
 import * as audio from './audio.js';
@@ -12,6 +12,7 @@ import { motion, toast, openSheet, confirmBox, esc } from './ui/dom.js';
 import { ICON } from './ui/icons.js';
 
 import titleScreen from './screens/title.js';
+import heroScreen from './screens/hero.js';
 import draftScreen from './screens/draft.js';
 import deckScreen from './screens/deck.js';
 import selectScreen from './screens/select.js';
@@ -22,6 +23,7 @@ import helpScreen from './screens/help.js';
 
 const SCREENS = {
   title: titleScreen,
+  hero: heroScreen,
   draft: draftScreen,
   deck: deckScreen,
   select: selectScreen,
@@ -32,6 +34,10 @@ const SCREENS = {
 };
 
 const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+function randomSpotId() {
+  return SPOTS[Math.floor(Math.random() * SPOTS.length)].id;
+}
 
 export const app = {
   s: store.load(),
@@ -49,7 +55,6 @@ export const app = {
     document.documentElement.classList.toggle('reduce', motion.reduce);
   },
 
-  /** 画面を切りかえる */
   go(name, params = {}) {
     const root = document.getElementById('app');
     if (this.cur?.unmount) {
@@ -75,31 +80,52 @@ export const app = {
     return i <= 0 || this.s.beaten.includes(CPUS[i - 1].id);
   },
 
-  /**
-   * いまの「デッキの持ち主」（ふつうのデッキか、連勝チャレンジのデッキか）
-   * @param {'free'|'challenge'|undefined} prefer 指定がなければ、連勝チャレンジ中ならそちら
-   */
-  deckCtx(prefer) {
+  partyCtx(prefer) {
     const r = this.s.run;
-    if (prefer !== 'free' && r?.mode === 'challenge' && (r.phase === 'deck' || r.phase === 'battle')) {
-      return { mode: 'challenge', name: '連勝チャレンジ', pool: r.pool, keys: r.keys, fresh: r.fresh || [], stage: r.stage, holder: r };
+    if (prefer !== 'free' && r?.mode === 'challenge' && (r.phase === 'party' || r.phase === 'battle')) {
+      return {
+        mode: 'challenge',
+        name: partyName(r.heroId),
+        heroId: r.heroId,
+        pool: r.pool,
+        lastParty: r.lastParty || [],
+        fresh: r.fresh || [],
+        stage: r.stage,
+        spotId: r.spotId,
+        holder: r,
+      };
     }
     const c = this.s.current;
     if (!c) return null;
-    return { mode: 'free', name: c.name, pool: c.pool, keys: c.keys, fresh: c.fresh || [], holder: c };
+    return {
+      mode: 'free',
+      name: c.name || partyName(c.heroId),
+      heroId: c.heroId,
+      pool: c.pool,
+      lastParty: c.lastParty || [],
+      fresh: c.fresh || [],
+      holder: c,
+    };
   },
 
-  // ------------------------------------------------------------ 出会い
+  // ------------------------------------------------------------ ヒーロー選択 → 出会い
 
-  async startDraft(mode = 'free') {
+  async startNew(mode = 'free') {
     if (this.s.run) {
       const ok = await confirmBox('はじめからにしますか？', `${esc(this.runLabel())}は消えます。`, 'はじめから', 'やめる', true);
       if (!ok) return;
+      this.s.run = null;
+      this.save();
     }
-    const d = createDraft(DRAFT, { seed: randomSeed(), unlocked: this.s.unlocked });
+    this.go('hero', { mode });
+  },
+
+  startDraftWithHero(heroId, mode = 'free') {
+    const hero = HERO_MAP[heroId];
+    const d = createDraft(DRAFT, { seed: randomSeed(), unlocked: this.s.unlocked, heroTag: hero?.tag });
     this.s.run = mode === 'challenge'
-      ? { mode: 'challenge', phase: 'draft', stage: 0, draft: d, pool: [], keys: [], fresh: [], seenUpTo: 0 }
-      : { mode: 'free', phase: 'draft', draft: d, seenUpTo: 0 };
+      ? { mode: 'challenge', phase: 'draft', heroId, stage: 0, draft: d, pool: [], lastParty: [], fresh: [], spotId: null, seenUpTo: 0 }
+      : { mode: 'free', phase: 'draft', heroId, draft: d, seenUpTo: 0 };
     this.save();
     this.go('draft', { run: this.s.run });
   },
@@ -109,11 +135,11 @@ export const app = {
     if (!r) return '';
     const at = r.draft ? `${Math.min(r.draft.index + 1, r.draft.size)}/${r.draft.size}` : '';
     if (r.mode === 'challenge') {
-      if (r.phase === 'draft') return `連勝チャレンジ：出会い ${at}`;
-      if (r.phase === 'bonus') return `連勝チャレンジ：ボーナス出会い ${at}`;
-      return `連勝チャレンジ：${r.stage} 連勝中`;
+      if (r.phase === 'draft') return `5人抜き：出会い ${at}`;
+      if (r.phase === 'bonus') return `5人抜き：ボーナス出会い ${at}`;
+      return `5人抜き：${r.stage} 連勝中`;
     }
-    return `スワイプチャレンジ：出会い ${at}`;
+    return `スワイプ：出会い ${at}`;
   },
 
   resume() {
@@ -121,21 +147,23 @@ export const app = {
     if (!r) return this.go('title');
     if (r.phase === 'draft' || r.phase === 'bonus') return this.go('draft', { run: r });
     if (r.phase === 'battle') {
-      // 対戦のとちゅうでやめたときは負けあつかい
-      const best = Math.max(this.s.rec.best, r.stage);
-      this.s.rec.best = best;
+      this.s.rec.best = Math.max(this.s.rec.best, r.stage);
       this.s.rec.losses++;
       this.s.rec.battles++;
       this.s.run = null;
       this.save();
-      toast(`対戦のとちゅうでやめたので、連勝チャレンジは ${r.stage} 連勝で終わりました`, 3200);
+      toast(`対戦のとちゅうでやめたので、5人抜きは ${r.stage} 連勝で終わりました`, 3200);
       return this.go('title');
     }
     if (r.phase === 'won') return this.startBonus();
-    return this.go('deck', { mode: 'challenge' });
+    const cpu = CPUS[r.stage];
+    if (!r.spotId) {
+      r.spotId = randomSpotId();
+      this.save();
+    }
+    return this.go('deck', { mode: 'challenge', cpu, spotId: r.spotId });
   },
 
-  /** 出会いが終わった（draft 画面から呼ばれる） */
   draftDone() {
     const r = this.s.run;
     const d = r.draft;
@@ -143,26 +171,37 @@ export const app = {
     if (r.mode === 'challenge' && r.phase === 'bonus') {
       r.pool.push(...picks);
       r.fresh = picks.map((p) => p.k);
-      r.phase = 'deck';
+      r.phase = 'party';
       r.draft = null;
+      r.spotId = randomSpotId();
       this.save();
-      this.go('deck', { from: 'bonus', picks, mode: 'challenge' });
+      this.go('deck', { mode: 'challenge', cpu: CPUS[r.stage], spotId: r.spotId, from: 'bonus' });
       return;
     }
     this.s.rec.drafts++;
-    const keys = autoPick(picks);
+    const hero = HERO_MAP[r.heroId];
     if (r.mode === 'challenge') {
       r.pool = picks;
-      r.keys = keys;
+      r.lastParty = autoParty(picks, { heroTag: hero?.tag });
       r.fresh = [];
-      r.phase = 'deck';
+      r.phase = 'party';
       r.draft = null;
+      r.spotId = randomSpotId();
+      this.save();
+      this.go('deck', { mode: 'challenge', cpu: CPUS[0], spotId: r.spotId, from: 'draft' });
     } else {
-      this.s.current = { name: deckName(picks, keys), pool: picks, keys, fresh: [] };
+      this.s.current = {
+        name: partyName(r.heroId),
+        heroId: r.heroId,
+        pool: picks,
+        lastParty: autoParty(picks, { heroTag: hero?.tag }),
+        fresh: [],
+      };
       this.s.run = null;
+      this.save();
+      toast(`${picks.length}人とマッチ！ライバルを選んで3人を連れていこう`);
+      this.go('select');
     }
-    this.save();
-    this.go('deck', { from: 'draft', picks, mode: r.mode });
   },
 
   quitRun() {
@@ -170,22 +209,28 @@ export const app = {
     this.save();
   },
 
-  // ------------------------------------------------------------ 対戦
+  // ------------------------------------------------------------ 3人選出 → 対戦
 
-  /** いまのデッキで cpu と対戦する */
-  toBattle(cpu, mode) {
-    const ctx = this.deckCtx(mode);
+  toPartyPick(cpu, mode = 'free') {
+    const ctx = this.partyCtx(mode);
     if (!ctx) return this.go('title');
-    const deck = buildDeck(ctx.pool, ctx.keys);
-    if (ctx.mode === 'challenge') {
-      ctx.holder.phase = 'battle';
-      this.save();
-    }
-    this.go('battle', { cpu, deck, mode: ctx.mode, stage: ctx.stage });
+    const spotId = ctx.mode === 'challenge' ? (ctx.spotId || randomSpotId()) : randomSpotId();
+    this.go('deck', { mode: ctx.mode, cpu, spotId, from: 'select' });
   },
 
-  /** 対戦が終わった（battle 画面から呼ばれる） */
-  battleDone({ cpu, mode, winner, st, deck, surrendered }) {
+  toBattle(cpu, partyKeys, spotId, mode = 'free') {
+    const ctx = this.partyCtx(mode);
+    if (!ctx) return this.go('title');
+    const party = buildParty(ctx.pool, partyKeys);
+    ctx.holder.lastParty = [...partyKeys];
+    if (ctx.mode === 'challenge') {
+      ctx.holder.phase = 'battle';
+    }
+    this.save();
+    this.go('battle', { cpu, heroId: ctx.heroId, party, spotId, mode: ctx.mode, stage: ctx.stage });
+  },
+
+  battleDone({ cpu, heroId, mode, winner, st, party, spotId, surrendered }) {
     const s = this.s;
     const win = winner === 0;
     const draw = winner === 'draw';
@@ -214,7 +259,12 @@ export const app = {
         s.rec.best = Math.max(s.rec.best, r.stage);
         if (r.stage >= CPUS.length) {
           s.rec.clears++;
-          challenge = { stage: r.stage, total: CPUS.length, clear: true, deck: { pool: r.pool, keys: r.keys } };
+          challenge = {
+            stage: r.stage,
+            total: CPUS.length,
+            clear: true,
+            keep: { heroId: r.heroId, pool: r.pool, lastParty: r.lastParty },
+          };
           s.run = null;
         } else {
           r.phase = 'won';
@@ -222,28 +272,55 @@ export const app = {
         }
       } else {
         s.rec.best = Math.max(s.rec.best, r.stage);
-        challenge = { stage: r.stage, total: CPUS.length, over: true, deck: { pool: r.pool, keys: r.keys } };
+        challenge = {
+          stage: r.stage,
+          total: CPUS.length,
+          over: true,
+          keep: { heroId: r.heroId, pool: r.pool, lastParty: r.lastParty },
+        };
         s.run = null;
       }
     }
     this.save();
-    const board = computeBoard(st);
-    const stats = st.stats[0];
-    const mvp = findMvp(st, 0);
+    const myUnits = st.players[0].units;
+    const alive = aliveUnits(st, 0).length;
+    const hpLeft = myUnits.reduce((a, u) => a + (u.alive ? u.hp : 0), 0);
+    const maxHp = myUnits.reduce((a, u) => a + u.maxHp, 0);
     this.go('result', {
-      cpu: cpu.id, mode, win, draw, surrendered: !!surrendered,
-      wins: board.wins, totals: board.totals, spots: board.spots,
-      played: stats.played, events: stats.events, chemPeak: stats.chemPeak,
-      mvp, deck, firstWin, unlockedCard, nextCpu, challenge,
+      cpu: cpu.id,
+      heroId,
+      spotId,
+      mode,
+      win,
+      draw,
+      surrendered: !!surrendered,
+      alive,
+      hpLeft,
+      maxHp,
+      turns: st.turn,
+      dealt: st.stats[0].dealt,
+      healed: st.stats[0].healed,
+      units: myUnits.map((u) => ({ id: u.id, sup: u.sup, hp: u.hp, maxHp: u.maxHp, alive: u.alive })),
+      mvp: findMvp(st, 0),
+      party,
+      firstWin,
+      unlockedCard,
+      nextCpu,
+      challenge,
     });
   },
 
-  /** 連勝チャレンジ：勝ったあとのボーナス出会い */
   startBonus() {
     const r = this.s.run;
     if (!r || r.mode !== 'challenge') return this.go('title');
+    const hero = HERO_MAP[r.heroId];
     r.phase = 'bonus';
-    r.draft = createDraft(BONUS_DRAFT, { seed: randomSeed(), unlocked: this.s.unlocked, owned: r.pool });
+    r.draft = createDraft(BONUS_DRAFT, {
+      seed: randomSeed(),
+      unlocked: this.s.unlocked,
+      owned: r.pool,
+      heroTag: hero?.tag,
+    });
     r.seenUpTo = 0;
     this.save();
     this.go('draft', { run: r });
@@ -262,9 +339,9 @@ export const app = {
         ${row('reduce', '動きを減らす', st.reduce, 'ゆれ・回転などの演出をひかえめにします')}
       </div>
       <h3>データ</h3>
-      <p class="muted">進み具合・デッキ・図鑑はこのブラウザに保存されます。</p>
+      <p class="muted">進み具合・マッチ候補・図鑑はこのブラウザに保存されます。</p>
       <button type="button" class="btn danger wide" data-reset>${ICON.trash} データをすべて消す</button>
-      <p class="muted small">SWIPE DECK プロトタイプ版</p>`;
+      <p class="muted small">SWIPE DECK v3</p>`;
     const sh = openSheet(render(), { cls: 'settings-wrap', label: '設定' });
     sh.el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-set]');
@@ -278,7 +355,7 @@ export const app = {
         return;
       }
       if (e.target.closest('[data-reset]')) {
-        const ok = await confirmBox('データを消しますか？', 'デッキ・図鑑・勝った記録がすべて消えます。もとにはもどせません。', '消す', 'やめる', true);
+        const ok = await confirmBox('データを消しますか？', 'マッチ候補・図鑑・勝った記録がすべて消えます。もとにはもどせません。', '消す', 'やめる', true);
         if (!ok) return;
         this.s = store.clear();
         this.save();
@@ -292,8 +369,6 @@ export const app = {
   },
 };
 
-// ---------------------------------------------------------------- 起動
-
 function boot() {
   app.applySettings();
   reduceQuery?.addEventListener?.('change', () => app.applySettings());
@@ -301,10 +376,9 @@ function boot() {
   window.addEventListener('pointerdown', wake, { passive: true });
   window.addEventListener('keydown', wake);
   document.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.card, .sp-unit, .spot-col, .swipe')) e.preventDefault();
+    if (e.target.closest('.card, .bm-tile, .swipe')) e.preventDefault();
   });
   app.go('title');
-  // 動作確認（自動テスト）用
   window.__swipedeck = app;
 }
 

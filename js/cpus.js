@@ -1,5 +1,5 @@
-// CPU の対戦相手（人気アプリライバル 5 人・各 10 枚デッキ）
-// デッキは [カードID, 枚数, そのうち SUPER LIKE 版の枚数]
+// CPU の対戦相手（人気アプリライバル 5 人）
+// 各ライバルは「リーダー（必殺アピール持ち）」＋「デートメンバー 3 人」で戦う
 
 const A = (id, alt, pos = '50% 18%') => ({ img: `assets/cpus/${id}.webp`, pos, alt });
 
@@ -10,17 +10,26 @@ export const CPUS = [
     age: 22,
     title: '人気カフェ店員',
     area: '原宿・1km',
+    tag: 'cafe',
     level: 'easy',
     stars: 1,
-    desc: 'はじめての相手。スタンダードなプロフィール中心の素直なデッキ。',
+    desc: 'はじめての相手。ほっこり癒やし系の 3 人パーティ。',
     lines: {
-      start: 'マッチありがとう！ どのスポットで勝負しよっか？',
-      win: 'やったー！ わたしのデートプランの勝ちだねっ',
-      lose: 'うぅ…カフェだけじゃ勝てないかぁ…',
+      start: 'マッチありがとう！ 今日のデート、よろしくねっ',
+      win: 'やったー！ わたしのチームの勝ちだねっ',
+      lose: 'うぅ…みんな息ぴったりだったぁ…',
     },
-    deck: [
-      ['slime', 1], ['chick', 2], ['bat', 1], ['fairy', 1], ['mushroom', 1],
-      ['pebble', 1], ['apprentice', 1], ['spring', 1], ['thunder', 1],
+    sp: {
+      name: '抹茶ラテでひと息',
+      desc: '味方全員のハートを 3 回復',
+      op: 'healBoost',
+      heal: 3,
+      atk: 0,
+    },
+    party: [
+      { id: 'chick', sup: false },
+      { id: 'goblin', sup: false },
+      { id: 'fairy', sup: false },
     ],
     reward: 'witch',
     art: A('mint', 'ミント', '50% 18%'),
@@ -32,17 +41,26 @@ export const CPUS = [
     age: 25,
     title: 'マリンモデル',
     area: '湘南・10km',
+    tag: 'active',
     level: 'normal',
     stars: 2,
-    desc: '既読スルーや沼らせで相手の魅力を削るクールな妨害デッキ。',
+    desc: '沼らせ＆全体アピールでじわじわ押してくるクールな 3 人組。',
     lines: {
       start: '波みたいに穏やかにいこう？ まずは挨拶からね',
       win: 'ふふ、ちょっとクールダウンが必要みたいね',
-      lose: 'すごいアプローチ力…ちょっと意識しちゃったかも',
+      lose: 'すごいチームワーク…ちょっと意識しちゃったかも',
     },
-    deck: [
-      ['bat', 1], ['spider', 1], ['apprentice', 1], ['icearrow', 2],
-      ['archer', 1], ['blizzard', 1], ['kraken', 1], ['boar', 1], ['thunder', 1],
+    sp: {
+      name: '潮風のクールダウン',
+      desc: '相手全員に 3 ダメージ ＆ 次の魅力 -1',
+      op: 'aoeDebuff',
+      dmg: 3,
+      debuff: 1,
+    },
+    party: [
+      { id: 'wolf', sup: false },
+      { id: 'apprentice', sup: false },
+      { id: 'kraken', sup: false },
     ],
     reward: 'kraken',
     art: A('aqua', 'ナギサ', '50% 18%'),
@@ -54,17 +72,26 @@ export const CPUS = [
     age: 28,
     title: 'パーソナルトレーナー',
     area: '恵比寿・2km',
+    tag: 'active',
     level: 'normal',
     stars: 3,
-    desc: '🏃アクティブ＆仲間呼びで一気にスポットを埋める速攻デッキ。',
+    desc: '🏃アクティブ中心の脳筋＆ガードパーティ。勢いに乗る前に崩そう。',
     lines: {
-      start: '直球アプローチで勝負だ！ ついてこれるかな？',
+      start: '直球アピールで勝負だ！ ついてこれるかな？',
       win: 'フットワークの差が出たな。また鍛えてこいよ',
-      lose: '完敗だ…！ いいセンスしてるな',
+      lose: '完敗だ…！ いいメンバー選んだな',
     },
-    deck: [
-      ['goblin', 1], ['wolf', 1], ['boar', 1], ['mushroom', 1],
-      ['ninja', 1], ['swordsman', 1], ['pebble', 1], ['fireball', 1], ['courage', 1], ['spring', 1],
+    sp: {
+      name: '全力トレーニング',
+      desc: '相手全員に 2 ダメージ ＆ 味方全員の魅力 +1・休憩解除',
+      op: 'aoeRefresh',
+      dmg: 2,
+      atk: 1,
+    },
+    party: [
+      { id: 'goblin', sup: false },
+      { id: 'chick', sup: false },
+      { id: 'lion', sup: false },
     ],
     reward: 'lion',
     art: A('garm', 'レオ', '50% 18%'),
@@ -76,19 +103,28 @@ export const CPUS = [
     age: 31,
     title: '外資エグゼクティブ',
     area: '港区・2km',
+    tag: 'elite',
     level: 'hard',
     stars: 4,
-    desc: '💼ハイスペ＆鉄壁ガードで盤石の布陣。相性マッチと全体強化が強い。',
+    desc: '💼ハイスペ＆鉄壁ガードで盤石の布陣。スキのない実力派パーティ。',
     lines: {
       start: '紳士的に勝負しよう。本気のエスコートを見せてやる',
       win: 'まだまだ経験値が足りないようだな',
-      lose: '見事だ…！ この本命アプローチ、君に託そう',
+      lose: '見事だ…！ 次は君たちの時代かもしれないな',
     },
-    deck: [
-      ['swordsman', 1], ['owl', 2], ['knight', 2], ['trumpet', 1],
-      ['swordmaster', 1], ['archmage', 1], ['spring', 1], ['hero', 1],
+    sp: {
+      name: '極上エスコート',
+      desc: '相手全員に 3 ダメージ ＆ 味方全員のハート +3',
+      op: 'aoeHeal',
+      dmg: 3,
+      heal: 3,
+    },
+    party: [
+      { id: 'swordmaster', sup: false },
+      { id: 'knight', sup: false },
+      { id: 'owl', sup: false },
     ],
-    reward: 'holysword',
+    reward: 'phoenix',
     art: A('sieg', 'ケイジ', '50% 18%'),
     color: '#eab308',
   },
@@ -98,17 +134,26 @@ export const CPUS = [
     age: 29,
     title: 'カリスマDJ',
     area: '渋谷・1km',
+    tag: 'night',
     level: 'hard',
     stars: 5,
-    desc: '✨トレンド＆🍸ナイトの最強モテデッキ。SUPER LIKE 版と切り札が脅威。',
+    desc: '🍸ナイトの最強モテ軍団。全体アピール＆沼らせコンボが脅威。',
     lines: {
       start: 'いいね数 999+ の世界へようこそ。楽しませてくれよ？',
       win: '残念、今夜の主役は俺みたいだな',
       lose: 'まさか…俺がここまで心を動かされるとはな',
     },
-    deck: [
-      ['bee', 1, 1], ['chick', 1], ['spider', 1, 1], ['babydragon', 2],
-      ['vampire', 1], ['archer', 1], ['meteor', 1], ['dragon', 1, 1], ['demonlord', 1],
+    sp: {
+      name: 'アンコールドロップ',
+      desc: '相手全員に 4 ダメージ ＆ 次の魅力 -2',
+      op: 'aoeDebuff',
+      dmg: 4,
+      debuff: 2,
+    },
+    party: [
+      { id: 'bat', sup: false },
+      { id: 'ghost', sup: false },
+      { id: 'demonlord', sup: false },
     ],
     reward: 'demonlord',
     art: A('nox', 'ノクス', '50% 18%'),
@@ -118,12 +163,19 @@ export const CPUS = [
 
 export const CPU_MAP = Object.fromEntries(CPUS.map((c) => [c.id, c]));
 
-/** デッキの定義をカードの並びにする */
-export function cpuDeck(cpu) {
-  const out = [];
-  let k = 0;
-  for (const [id, n, s = 0] of cpu.deck) {
-    for (let i = 0; i < n; i++) out.push({ id, sup: i < s, k: `cpu-${cpu.id}-${k++}` });
-  }
-  return out;
+/** ライバルの 3 人パーティを作る */
+export function cpuParty(cpu) {
+  return cpu.party.map((c, i) => ({ id: c.id, sup: !!c.sup, k: `cpu-${cpu.id}-${i}` }));
+}
+
+/** ライバルをバトルエンジン用のリーダー形式に変換 */
+export function cpuLeader(cpu) {
+  return {
+    id: `cpu_${cpu.id}`,
+    name: cpu.name,
+    tag: cpu.tag,
+    color: cpu.color,
+    art: cpu.art,
+    sp: cpu.sp,
+  };
 }

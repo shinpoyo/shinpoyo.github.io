@@ -1,4 +1,4 @@
-// カード図鑑：出会ったカード・獲得したカード・SUPER LIKE したカード
+// キャラクター図鑑：出会った人・マッチした人・SUPER LIKE した人
 
 import { COLLECTIBLE } from '../cards.js';
 import { CPUS } from '../cpus.js';
@@ -13,7 +13,7 @@ export default function dexScreen(root, params, app) {
   const s = app.s;
   let tab = 'all';
   const list = [...COLLECTIBLE].sort((a, b) =>
-    RARITIES[a.rarity].rank - RARITIES[b.rarity].rank || a.cost - b.cost || (a.type === b.type ? 0 : a.type === 'unit' ? -1 : 1));
+    RARITIES[a.rarity].rank - RARITIES[b.rarity].rank || b.atk - a.atk || b.hp - a.hp);
 
   const seen = (id) => !!(s.dex.seen[id] || s.dex.got[id]);
   const nSeen = list.filter((c) => seen(c.id)).length;
@@ -23,11 +23,11 @@ export default function dexScreen(root, params, app) {
   root.innerHTML = `
     <header class="hdr">
       <button class="icon-btn" type="button" data-act="back" aria-label="タイトルへ">${ICON.back}</button>
-      <h1>カード図鑑<small>出会った ${nSeen} ・ 獲得 ${nGot} ・ SUPER ${nSup} ／ ${list.length} 種</small></h1>
+      <h1>プロフィール図鑑<small>出会った ${nSeen} ・ マッチ ${nGot} ・ SUPER ${nSup} ／ ${list.length} 人</small></h1>
     </header>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="all" aria-selected="true">すべて</button>
-      <button type="button" role="tab" data-tab="got" aria-selected="false">${ICON.heart}獲得</button>
+      <button type="button" role="tab" data-tab="got" aria-selected="false">${ICON.heart}マッチ</button>
       <button type="button" role="tab" data-tab="sup" aria-selected="false">${ICON.star}SUPER</button>
     </div>
     <div class="scroll"><div class="card-grid dex" data-grid></div></div>`;
@@ -41,7 +41,7 @@ export default function dexScreen(root, params, app) {
   function render() {
     const items = list.filter((c) => (tab === 'all' ? true : tab === 'got' ? s.dex.got[c.id] : s.dex.sup[c.id]));
     if (!items.length) {
-      grid.innerHTML = `<p class="empty-note">${tab === 'sup' ? 'SUPER LIKE したカードはまだありません。' : 'まだありません。スワイプチャレンジでカードと出会おう！'}</p>`;
+      grid.innerHTML = `<p class="empty-note">${tab === 'sup' ? 'SUPER LIKE した相手はまだいません。' : 'まだいません。スワイプで新しい人と出会おう！'}</p>`;
       return;
     }
     grid.innerHTML = items
@@ -65,7 +65,7 @@ export default function dexScreen(root, params, app) {
           const o = rewardOwner(id);
           toast(o ? `${o.name}に勝つと出会えるようになります` : 'まだ出会えません');
         } else {
-          toast('まだ出会っていないカードです');
+          toast('まだ出会っていないプロフィールです');
         }
         return;
       }

@@ -1,26 +1,19 @@
-// 獲得カード一覧＋デッキ編集。タップで入れる／外す、長押しか ⓘ で詳細
+// 3 人デート選出画面（ライバル＆今日のデート場所を見て、マッチ候補から 3 人だけ選ぶ）
+// タイトルから開いたときは「マッチ候補一覧＆チーム保存」モードとして動作
 
-import { RULES, TAGS, ALL_TAGS } from '../rules.js';
-import { CARD_MAP, cardStats } from '../cards.js';
-import { CPUS } from '../cpus.js';
-import { curveOf, tagsOf, avgCost, autoPick, buildDeck, deckName } from '../deck.js';
+import { RULES, HERO_MAP, SPOT_MAP, TAGS } from '../rules.js';
+import { CARD_MAP } from '../cards.js';
+import { CPUS, cpuParty } from '../cpus.js';
+import { autoParty, effectiveStats, charValue, partyName } from '../deck.js';
 import { SLOTS } from '../store.js';
+import { photoHTML } from '../art.js';
 import { thumbCard } from '../ui/cardview.js';
 import { showCardDetail } from '../ui/detail.js';
 import { ICON } from '../ui/icons.js';
 import { esc, toast, openSheet, confirmBox, pressable, anim } from '../ui/dom.js';
 import { sfx } from '../audio.js';
 import { clone } from '../util.js';
-
-const TAG_ORDER = Object.fromEntries(ALL_TAGS.map((t, i) => [t, i]));
-
-function sortPool(pool) {
-  return [...pool].sort((a, b) => {
-    const A = cardStats(a.id, a.sup);
-    const B = cardStats(b.id, b.sup);
-    return A.cost - B.cost || (TAG_ORDER[A.tag] ?? 9) - (TAG_ORDER[B.tag] ?? 9) || a.id.localeCompare(b.id) || (b.sup ? 1 : 0) - (a.sup ? 1 : 0);
-  });
-}
+import { cpuFace, starsHTML } from './select.js';
 
 function fmtDate(t) {
   if (!t) return '';
@@ -28,74 +21,105 @@ function fmtDate(t) {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function curveHTML(cards) {
-  const c = curveOf(cards);
-  const max = Math.max(3, ...c);
-  return `<div class="curve" aria-label="コストごとの枚数">${c
-    .map((n, i) => `<div class="cv"><b>${n || ''}</b><i style="height:${Math.round((n / max) * 30)}px"></i><span>${i === 4 ? '5+' : i + 1}</span></div>`)
-    .join('')}</div>`;
-}
-
-export function tagsHTML(cards) {
-  const t = tagsOf(cards);
-  return `<div class="tags">${ALL_TAGS
-    .map((k) => `<span class="tchip${t[k] >= 2 && k !== 'event' ? ' hot' : ''}" style="--tc:${TAGS[k].color}" title="${TAGS[k].name}">${TAGS[k].emoji}<b>${t[k]}</b></span>`)
-    .join('')}</div>`;
-}
-
-export default function deckScreen(root, { from, mode }, app) {
-  const ctx = app.deckCtx(mode);
+export default function deckScreen(root, { from, mode, cpu = null, spotId = null }, app) {
+  const ctx = app.partyCtx(mode);
   if (!ctx) {
     app.go('title');
     return {};
   }
+
+  const pickMode = !!cpu; // 対戦前の「相手＆場所を見て3人選出」モード
   const challenge = ctx.mode === 'challenge';
+  const hero = HERO_MAP[ctx.heroId];
+  const heroTag = hero?.tag || null;
+  const spot = spotId ? SPOT_MAP[spotId] : null;
   const fresh = new Set(ctx.fresh || []);
-  let sel = new Set(ctx.keys.filter((k) => ctx.pool.some((c) => c.k === k)));
 
-  function commitKeys() {
-    ctx.holder.keys = ctx.pool.filter((c) => sel.has(c.k)).map((c) => c.k);
-    if (!challenge) ctx.holder.name = deckName(ctx.pool, ctx.holder.keys);
-    app.save();
-  }
+  // 選出初期値：対戦前モードなら「この場所＆ヒーローでのおまかせ3人」を自動提案
+  const initKeys = pickMode
+    ? autoParty(ctx.pool, { heroTag, spotId })
+    : (ctx.lastParty?.length ? ctx.lastParty.filter((k) => ctx.pool.some((c) => c.k === k)) : autoParty(ctx.pool, { heroTag }));
+  let sel = new Set(initKeys);
 
-  const nextCpu = challenge ? CPUS[ctx.stage] : null;
+  const sortedPool = [...ctx.pool].sort((a, b) =>
+    charValue(b.id, b.sup, { heroTag, spotId }) - charValue(a.id, a.sup, { heroTag, spotId }));
+
+  const rivalMembers = cpu ? cpuParty(cpu) : [];
+  const rivalTag = cpu ? TAGS[cpu.tag] : null;
 
   root.innerHTML = `
     <header class="hdr">
-      <button class="icon-btn" type="button" data-act="back" aria-label="タイトルへ">${ICON.back}</button>
-      <h1>デッキ<small data-v="name"></small></h1>
-      ${challenge ? '' : `<button class="icon-btn" type="button" data-act="saved" aria-label="保存したデッキ">${ICON.save}</button>`}
+      <button class="icon-btn" type="button" data-act="back" aria-label="もどる">${ICON.back}</button>
+      <h1>${pickMode ? '3 人をえらぶ' : 'マッチ候補'}<small>${pickMode ? `vs ${esc(cpu.name)} ・ 連れていく ${RULES.partySize} 人をタップ` : `${esc(hero?.name || '')}チーム（候補 ${ctx.pool.length} 人）`}</small></h1>
+      ${challenge || pickMode ? '' : `<button class="icon-btn" type="button" data-act="saved" aria-label="保存したチーム">${ICON.save}</button>`}
     </header>
-    ${challenge ? `<div class="dk-stage">連勝チャレンジ <b>${ctx.stage + 1}</b>/${CPUS.length} 戦目 ・ 次の相手：<b>${esc(nextCpu.name)}</b></div>` : ''}
-    <div class="dk-sum panel">
-      <div class="dk-count"><span>デッキ</span><b data-v="count"></b><small>/${RULES.deckSize}</small></div>
-      <div class="dk-graph" data-v="graph"></div>
+    ${challenge ? `<div class="dk-stage">5 人抜きチャレンジ <b>${ctx.stage + 1}</b>/${CPUS.length} 戦目 ・ 次の相手：<b>${esc(cpu?.name || '')}</b></div>` : ''}
+
+    ${pickMode ? `
+      <div class="pk-brief panel">
+        ${spot ? `<div class="pk-spot" style="--sc:${spot.color}">
+          <span class="pk-spot-em">${spot.emoji}</span>
+          <div><b>今日のデート場所：${esc(spot.name)}</b><small>${esc(spot.desc)}</small></div>
+        </div>` : ''}
+        <div class="pk-rival" style="--cc:${cpu.color}">
+          ${cpuFace(cpu, 'sm')}
+          <div class="pk-rv-info">
+            <div class="pk-rv-nm"><b>${esc(cpu.name)}</b>${starsHTML(cpu.stars)}${rivalTag ? `<span class="pk-rv-tag">${rivalTag.emoji}</span>` : ''}</div>
+            <p class="pk-rv-sp">★ ${esc(cpu.sp.name)}：${esc(cpu.sp.desc)}</p>
+          </div>
+          <div class="pk-rv-pics">
+            ${rivalMembers.map((m) => {
+              const mc = CARD_MAP[m.id];
+              const mt = TAGS[mc.tag];
+              return `<button type="button" class="pk-mini" data-rv-id="${m.id}" data-rv-sup="${m.sup ? 1 : 0}" title="${esc(mc.name)}">
+                ${photoHTML(mc.art, { eager: true })}<span>${mt.emoji}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="pk-hero panel" style="--hc:${hero?.color || '#ff3b6b'}">
+      <div class="pk-hpic">${hero ? photoHTML(hero.art, { eager: true }) : ''}</div>
+      <div class="pk-hbody">
+        <div class="pk-hnm"><b>リーダー：${esc(hero?.name || '')}</b><span class="pk-match-cnt" data-v="match"></span></div>
+        <p>${esc(hero?.passive || '')}</p>
+        <p class="pk-hsp">${ICON.star} 必殺：<b>${esc(hero?.sp?.name || '')}</b>（${esc(hero?.sp?.desc || '')}）</p>
+      </div>
+      ${pickMode ? `<div class="pk-cnt"><span>選出</span><b data-v="count"></b><small>/${RULES.partySize}</small></div>` : ''}
     </div>
+
     <div class="dk-tools">
-      <p>獲得したカード <b>${ctx.pool.length}</b> 枚。<span class="muted">タップで入れる／外す。長押しで詳細。</span></p>
+      <p>${pickMode ? `マッチした <b>${ctx.pool.length} 人</b> から <b>${RULES.partySize} 人</b> をタップで選択` : `マッチした <b>${ctx.pool.length} 人</b>`}<span class="muted">（長押し・ⓘ で詳細）</span></p>
     </div>
-    <div class="scroll"><div class="card-grid pick" data-v="grid"></div></div>
+
+    <div class="scroll"><div class="card-grid pick pick3" data-v="grid"></div></div>
     <p class="dk-warn" data-v="warn"></p>
+
     <footer class="dk-foot">
-      <button class="btn" type="button" data-act="auto">${ICON.swap}おまかせ</button>
-      <button class="btn primary" type="button" data-act="go">${challenge ? `${ICON.sword}対戦へ` : `${ICON.sword}相手をえらぶ`}</button>
+      ${pickMode
+        ? `<button class="btn" type="button" data-act="auto">${ICON.swap}おまかせ</button>
+           <button class="btn primary" type="button" data-act="go">${ICON.sword}デートへ出発！</button>`
+        : `<button class="btn" type="button" data-act="reswipe">${ICON.heart}新しく出会う</button>
+           <button class="btn primary" type="button" data-act="select">${ICON.sword}ライバルをえらぶ</button>`}
     </footer>`;
 
   const V = (k) => root.querySelector(`[data-v="${k}"]`);
   const grid = V('grid');
 
-  function deckCards() {
+  function selectedCards() {
     return ctx.pool.filter((c) => sel.has(c.k));
   }
 
   function renderGrid() {
-    grid.innerHTML = sortPool(ctx.pool)
+    grid.innerHTML = sortedPool
       .map((c) => {
-        const on = sel.has(c.k);
-        return `<div class="pick-cell${on ? ' on' : ''}" data-k="${esc(c.k)}" role="checkbox" aria-checked="${on}" tabindex="0">
-          ${thumbCard(c.id, c.sup)}
-          <span class="chk">${ICON.check}</span>
+        const on = !pickMode || sel.has(c.k);
+        const eff = effectiveStats(c.id, c.sup, { heroTag, spotId });
+        return `<div class="pick-cell${on ? ' on' : ''}${pickMode ? '' : ' browse'}" data-k="${esc(c.k)}" role="${pickMode ? 'checkbox' : 'button'}" aria-checked="${on}" tabindex="0">
+          ${thumbCard(c.id, c.sup, { eff })}
+          ${pickMode ? `<span class="chk">${ICON.check}</span>` : ''}
           ${fresh.has(c.k) ? '<span class="new">NEW</span>' : ''}
           <button class="ib" type="button" data-info aria-label="${esc(CARD_MAP[c.id].name)}の詳細">${ICON.info}</button>
         </div>`;
@@ -104,34 +128,44 @@ export default function deckScreen(root, { from, mode }, app) {
   }
 
   function renderSum() {
-    const cards = deckCards();
-    const n = cards.length;
-    V('count').textContent = n;
-    V('count').classList.toggle('short', n < RULES.deckSize);
-    V('graph').innerHTML = curveHTML(cards) + tagsHTML(cards) + `<div class="avg">平均コスト <b>${n ? avgCost(cards).toFixed(1) : '-'}</b></div>`;
-    V('name').textContent = challenge ? 'チャレンジ用' : ctx.holder.name || '';
-    const warn = V('warn');
-    if (n < RULES.deckSize) {
-      const lack = RULES.deckSize - n;
-      const spare = ctx.pool.length - n;
-      warn.innerHTML = spare > 0
-        ? `あと ${lack} 枚えらべます（えらばないと「新人タロウ」が入ります）`
-        : `足りない ${lack} 枚は「新人タロウ」が入ります`;
-      warn.hidden = false;
+    const cards = pickMode ? selectedCards() : ctx.pool;
+    const matchN = cards.filter((c) => CARD_MAP[c.id]?.tag === heroTag).length;
+    V('match').textContent = matchN > 0 ? `💖 相性マッチ ×${matchN}` : '💖 相性 0';
+    V('match').classList.toggle('hot', matchN > 0);
+    if (pickMode) {
+      const n = cards.length;
+      V('count').textContent = n;
+      V('count').classList.toggle('short', n < RULES.partySize);
+      const warn = V('warn');
+      if (n < RULES.partySize) {
+        const lack = RULES.partySize - n;
+        const spare = ctx.pool.length - n;
+        warn.textContent = spare > 0
+          ? `あと ${lack} 人えらべます（えらばないと「新人タロウ」が同行します）`
+          : `足りない ${lack} 人は「新人タロウ」が同行します`;
+        warn.hidden = false;
+      } else {
+        warn.hidden = true;
+      }
     } else {
-      warn.hidden = true;
+      V('warn').hidden = true;
     }
   }
 
   function toggle(cell) {
+    if (!pickMode) {
+      const c = ctx.pool.find((x) => x.k === cell.dataset.k);
+      if (c) showCardDetail(c.id, c.sup, { heroMatch: CARD_MAP[c.id]?.tag === heroTag });
+      return;
+    }
     const k = cell.dataset.k;
     if (sel.has(k)) {
       sel.delete(k);
       sfx('tap');
     } else {
-      if (sel.size >= RULES.deckSize) {
+      if (sel.size >= RULES.partySize) {
         sfx('error');
-        toast(`デッキは ${RULES.deckSize} 枚まで。先に外すカードをタップしてね`);
+        toast(`連れていけるのは ${RULES.partySize} 人まで！先に外す人をタップしてね`);
         anim(V('count').parentElement, [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 240 });
         return;
       }
@@ -141,38 +175,37 @@ export default function deckScreen(root, { from, mode }, app) {
     const on = sel.has(k);
     cell.classList.toggle('on', on);
     cell.setAttribute('aria-checked', on);
-    commitKeys();
     renderSum();
   }
 
   pressable(grid, '.pick-cell', {
     tap: (cell, e) => {
+      const c = ctx.pool.find((x) => x.k === cell.dataset.k);
       if (e.target.closest('[data-info]')) {
-        const c = ctx.pool.find((x) => x.k === cell.dataset.k);
-        if (c) showCardDetail(c.id, c.sup);
+        if (c) showCardDetail(c.id, c.sup, { heroMatch: CARD_MAP[c.id]?.tag === heroTag });
         return;
       }
       toggle(cell);
     },
     long: (cell) => {
       const c = ctx.pool.find((x) => x.k === cell.dataset.k);
-      if (c) showCardDetail(c.id, c.sup);
+      if (c) showCardDetail(c.id, c.sup, { heroMatch: CARD_MAP[c.id]?.tag === heroTag });
     },
   });
 
   function openSaved() {
     const s = app.s;
-    const render = () => `<h2>${ICON.save} 保存したデッキ</h2>
-      <p class="muted">いまのデッキを ${SLOTS} つまで保存して、あとでよびだせます。</p>
+    const render = () => `<h2>${ICON.save} 保存したチーム</h2>
+      <p class="muted">いまのヒーローとマッチ候補を ${SLOTS} つまで保存できます。</p>
       <div class="slot-list">${s.saved
         .map((sv, i) => {
           if (!sv) {
             return `<div class="slot-row empty"><div class="si"><b>空き ${i + 1}</b></div>
               <button class="btn gold" type="button" data-save="${i}">ここに保存</button></div>`;
           }
-          const cards = buildDeck(sv.pool, sv.keys).filter((c) => !c.filler);
-          const top3 = [...cards].sort((a, b) => cardStats(b.id, b.sup).cost - cardStats(a.id, a.sup).cost).slice(0, 3);
-          return `<div class="slot-row"><div class="si"><b>${esc(sv.name)}</b><small>${cards.length} 枚 ・ ${fmtDate(sv.at)}</small>
+          const sh = HERO_MAP[sv.heroId];
+          const top3 = sv.pool.slice(0, 3);
+          return `<div class="slot-row"><div class="si"><b>${esc(sv.name || partyName(sv.heroId))}</b><small>リーダー：${esc(sh?.name || '')} ・ 候補 ${sv.pool.length} 人 ・ ${fmtDate(sv.at)}</small>
               <div class="mini">${top3.map((c) => thumbCard(c.id, c.sup)).join('')}</div></div>
             <div class="sb">
               <button class="btn blue" type="button" data-load="${i}">よびだす</button>
@@ -181,7 +214,7 @@ export default function deckScreen(root, { from, mode }, app) {
             </div></div>`;
         })
         .join('')}</div>`;
-    const sh = openSheet(render(), { cls: 'saved-wrap', label: '保存したデッキ' });
+    const sh = openSheet(render(), { cls: 'saved-wrap', label: '保存したチーム' });
     sh.el.addEventListener('click', async (e) => {
       const sv = e.target.closest('[data-save]');
       const ld = e.target.closest('[data-load]');
@@ -189,16 +222,22 @@ export default function deckScreen(root, { from, mode }, app) {
       if (sv) {
         const i = +sv.dataset.save;
         if (s.saved[i] && !(await confirmBox('上書きしますか？', `「${esc(s.saved[i].name)}」は消えます。`))) return;
-        s.saved[i] = { name: ctx.holder.name || 'デッキ', pool: clone(ctx.pool), keys: [...ctx.holder.keys], at: Date.now() };
+        s.saved[i] = {
+          name: ctx.name,
+          heroId: ctx.heroId,
+          pool: clone(ctx.pool),
+          lastParty: [...(ctx.lastParty || [])],
+          at: Date.now(),
+        };
         app.save();
         sfx('unlock');
         toast('保存しました');
         sh.body.innerHTML = render();
       } else if (ld) {
         const i = +ld.dataset.load;
-        if (!(await confirmBox('よびだしますか？', 'いまのデッキは、このデッキに入れかわります。保存していないなら先に保存してね。', 'よびだす'))) return;
+        if (!(await confirmBox('よびだしますか？', 'いまのチームは入れかわります。', 'よびだす'))) return;
         const d = clone(s.saved[i]);
-        s.current = { name: d.name, pool: d.pool, keys: d.keys, fresh: [] };
+        s.current = { name: d.name, heroId: d.heroId, pool: d.pool, lastParty: d.lastParty || [], fresh: [] };
         app.save();
         await sh.close();
         toast(`「${d.name}」をよびだしました`);
@@ -213,47 +252,51 @@ export default function deckScreen(root, { from, mode }, app) {
     });
   }
 
-  root.addEventListener('click', async (e) => {
+  root.addEventListener('click', (e) => {
+    const rv = e.target.closest('[data-rv-id]');
+    if (rv) {
+      sfx('tap');
+      showCardDetail(rv.dataset.rvId, rv.dataset.rvSup === '1', { note: `${cpu.name}のパーティメンバーです。` });
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act;
+    sfx('tap');
     if (a === 'back') {
-      sfx('tap');
-      app.go('title');
+      if (pickMode && !challenge) app.go('select');
+      else app.go('title');
     } else if (a === 'saved') {
-      sfx('tap');
       openSaved();
     } else if (a === 'auto') {
-      sel = new Set(autoPick(ctx.pool));
-      commitKeys();
+      sel = new Set(autoParty(ctx.pool, { heroTag, spotId }));
       renderGrid();
       renderSum();
       sfx('buff');
-      toast('おまかせでデッキを組みました');
+      toast('場所と相性に合う 3 人を選びました');
     } else if (a === 'go') {
-      sfx('tap');
       if (fresh.size) ctx.holder.fresh = [];
-      commitKeys();
-      if (challenge) {
-        app.toBattle(nextCpu, 'challenge');
-      } else {
-        app.go('select');
-      }
+      const keys = ctx.pool.filter((c) => sel.has(c.k)).map((c) => c.k);
+      app.toBattle(cpu, keys, spotId, ctx.mode);
+    } else if (a === 'reswipe') {
+      app.startNew('free');
+    } else if (a === 'select') {
+      app.go('select');
     }
   });
 
   renderGrid();
   renderSum();
-  if (from === 'draft' && !app.s.tips.deck) {
-    app.s.tips.deck = true;
+  if (pickMode && !app.s.tips.party) {
+    app.s.tips.party = true;
     app.save();
-    openSheet(`<h2>${RULES.deckSize} 枚デッキを組もう</h2>
+    openSheet(`<h2>デートに連れていく 3 人を選ぼう</h2>
       <div class="howto">
-        <p>獲得したカードから <b>${RULES.deckSize} 枚</b>でコンパクトデッキを作ります。いまは<b>おまかせ</b>でえらんであります。</p>
-        <p>カードを<b>タップ</b>すると入れる／外すができます。<b>長押し</b>か ${ICON.info} で詳しい説明。</p>
-        <p>同じ<b>趣味タグ（☕/🍸/🏃/✨/💼）</b>を 3〜4 枚そろえると、対戦で「相性マッチ（+2／+4）」が発動しやすくなります！</p>
+        <p>上の<b>「今日のデート場所」</b>と<b>「相手のメンバー」</b>を見て、マッチ候補から <b>3 人だけ</b> 選んで出陣します！</p>
+        <p>カードの左上についている <b>💖</b> はリーダーとの相性◎、<b>📍</b> は今日のデート場所ボーナスありのしるし。</p>
+        <p>迷ったら初期のおまかせ 3 人のまま「この 3 人でデートへ！」を押してOKです。</p>
       </div>
-      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: 'デッキを組もう' });
+      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '3 人を選ぼう' });
   }
   return {};
 }

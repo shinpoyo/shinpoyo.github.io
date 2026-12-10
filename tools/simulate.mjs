@@ -1,62 +1,67 @@
-// バランス確認用の自動対戦ツール（5ターン・3デートスポット対決）
-// 使い方：node tools/simulate.mjs [試合数=50]
+// バランス確認：ヒーロー選択 → 10人スワイプ → 相手＆場所を見て3人選出 → CPU 5人との勝率を測る
+// 使い方: node tools/simulate.mjs [試合数]
 
-import { RULES, DRAFT } from '../js/rules.js';
-import { CARD_MAP } from '../js/cards.js';
-import { CPUS, cpuDeck } from '../js/cpus.js';
+import { DRAFT, HEROES, SPOTS } from '../js/rules.js';
+import { CPUS, cpuParty, cpuLeader } from '../js/cpus.js';
 import { createDraft, current, decide, canSuper } from '../js/draft.js';
-import { autoPick, buildDeck, cardValue } from '../js/deck.js';
-import { createBattle, beginTurn, resolveTurn } from '../js/engine.js';
-import { planTurn } from '../js/ai.js';
+import { charValue, autoParty, buildParty } from '../js/deck.js';
+import { createBattle, actUnit, useHeroSp } from '../js/engine.js';
+import { chooseMove } from '../js/ai.js';
 import { mulberry32 } from '../js/util.js';
 
-const N = Math.max(10, Number(process.argv[2]) || 50);
+const N = Math.max(10, Number(process.argv[2]) || 60);
 
-/** そこそこ上手い人の出会い（価値とタグ相性を見て選ぶ） */
-function simDraft(seed, unlocked = []) {
-  const d = createDraft(DRAFT, { seed, unlocked });
+function simDraft(hero, seed) {
+  const d = createDraft(DRAFT, { seed, heroTag: hero.tag });
   while (!d.done) {
-    const c = current(d);
-    const v = cardValue(c.id, false);
-    const sv = cardValue(c.id, true);
+    const e = current(d);
+    const v = charValue(e.id, false, { heroTag: hero.tag });
     const left = d.size - d.index;
-    const need = Math.max(0, RULES.deckSize - d.picks.length);
-    const must = left <= need + 1;
-    if (canSuper(d) && (sv - v >= 2.2 || (left <= d.supers + 1 && sv > 3))) {
-      decide(d, 'super');
-    } else if (must || v >= 2.8) {
-      decide(d, 'like');
-    } else {
-      decide(d, 'nope');
-    }
+    const need = Math.max(0, 3 - d.picks.length);
+    if (canSuper(d) && (v >= 28 || left <= 2)) decide(d, 'super');
+    else if (v >= 23 || left <= need) decide(d, 'like');
+    else decide(d, 'nope');
   }
-  const keys = autoPick(d.picks);
-  return buildDeck(d.picks, keys);
+  return d.picks;
 }
 
-function playMatch(deck0, deck1, level0, level1, seed) {
+function playOne(hero, pool, cpu, seed) {
   const rnd = mulberry32(seed);
-  const st = createBattle({ decks: [deck0, deck1], first: seed % 2, rnd });
-  for (let t = 0; t < RULES.turns; t++) {
-    beginTurn(st);
-    const p0 = planTurn(st, 0, level0, rnd);
-    const p1 = planTurn(st, 1, level1, rnd);
-    resolveTurn(st, [p0, p1]);
+  const spotId = SPOTS[Math.floor(rnd() * SPOTS.length)].id;
+  const myKeys = autoParty(pool, { heroTag: hero.tag, spotId });
+  const st = createBattle({
+    parties: [buildParty(pool, myKeys), cpuParty(cpu)],
+    heroes: [hero, cpuLeader(cpu)],
+    spotId,
+    first: seed % 2,
+    rnd,
+  });
+  let guard = 0;
+  while (st.winner === null && guard++ < 40) {
+    const pi = st.active;
+    const mv = chooseMove(st, pi, pi === 0 ? 'normal' : cpu.level, rnd);
+    if (mv.useSp) useHeroSp(st, pi);
+    if (st.winner !== null) break;
+    actUnit(st, pi, mv.slot, mv.target);
   }
-  return st.winner;
+  return { winner: st.winner, turns: st.turn };
 }
 
-console.log(`== 出会い10枚デッキ（操作: normal） vs CPU ×${N} ==`);
-for (let ci = 0; ci < CPUS.length; ci++) {
-  const cpu = CPUS[ci];
-  const unlocked = CPUS.slice(0, ci).map((x) => x.reward);
-  let wins = 0;
-  let draws = 0;
+console.log(`== ヒーロー＋10人スワイプ→3人選出（操作: normal） vs CPU ×${N} ==`);
+for (const cpu of CPUS) {
+  let w = 0;
+  let dr = 0;
+  let turns = 0;
   for (let i = 0; i < N; i++) {
-    const deck = simDraft(1000 + ci * 100 + i, unlocked);
-    const w = playMatch(deck, cpuDeck(cpu), 'normal', cpu.level, 5000 + ci * 100 + i);
-    if (w === 0) wins++;
-    else if (w === 'draw') draws++;
+    const hero = HEROES[i % HEROES.length];
+    const pool = simDraft(hero, 10000 + i * 31 + cpu.stars * 7);
+    const r = playOne(hero, pool, cpu, 50000 + i * 17 + cpu.stars * 13);
+    if (r.winner === 0) w++;
+    else if (r.winner === 'draw') dr++;
+    turns += r.turns;
   }
-  console.log(`${cpu.name.padEnd(6, '　')} (${cpu.level.padEnd(6)}) 勝率 ${((wins / N) * 100).toFixed(1).padStart(5)}%  引分 ${((draws / N) * 100).toFixed(1).padStart(4)}%`);
+  const pct = ((w / N) * 100).toFixed(1).padStart(5);
+  const dpct = ((dr / N) * 100).toFixed(1).padStart(4);
+  const avgT = (turns / N).toFixed(1);
+  console.log(`${cpu.name.padEnd(6, '　')} (${cpu.level.padEnd(6)}) 勝率 ${pct}%  引分 ${dpct}%  平均 ${avgT}T`);
 }

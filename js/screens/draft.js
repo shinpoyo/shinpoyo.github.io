@@ -1,9 +1,10 @@
-// 出会い（カード選択）画面：右で LIKE、左で NOPE、上で SUPER LIKE。タップは詳細を見るだけ
+// 出会い（10 人スワイプ）画面：右で LIKE、左で NOPE、上で SUPER LIKE（本命強化）
+// 選んだヒーローの趣味タグを上に表示し、相性◎のプロフィールが一目でわかる
 
-import { RULES, TAGS, ALL_TAGS } from '../rules.js';
+import { RULES, TAGS, HERO_MAP } from '../rules.js';
 import { CARD_MAP } from '../cards.js';
+import { photoHTML } from '../art.js';
 import { current, decide, undo as undoDraft, canSuper, remaining, finish } from '../draft.js';
-import { tagsOf, avgCost } from '../deck.js';
 import { bigCard, cardBack, thumbCard } from '../ui/cardview.js';
 import { showCardDetail } from '../ui/detail.js';
 import { ICON } from '../ui/icons.js';
@@ -17,6 +18,9 @@ const STAMPS = `<div class="stamp like" aria-hidden="true">LIKE</div>
 export default function draftScreen(root, { run }, app) {
   const d = run.draft;
   const bonus = run.phase === 'bonus';
+  const hero = HERO_MAP[run.heroId];
+  const heroTag = hero?.tag || null;
+  const heroTagInfo = heroTag ? TAGS[heroTag] : null;
   let busy = false;
   let alive = true;
 
@@ -25,10 +29,10 @@ export default function draftScreen(root, { run }, app) {
       <button class="icon-btn" type="button" data-act="menu" aria-label="メニュー">${ICON.menu}</button>
       <div class="dr-meter">
         <div class="m"><span>${bonus ? 'ボーナス' : '出会い'}</span><b data-v="seen"></b></div>
-        <div class="m"><span>獲得</span><b data-v="got"></b></div>
+        <div class="m"><span>マッチ</span><b data-v="got"></b></div>
         <div class="m sup"><span>SUPER</span><b data-v="stars"></b></div>
       </div>
-      <button class="icon-btn" type="button" data-act="list" aria-label="獲得したカード">${ICON.grid}<i class="badge" data-v="cnt"></i></button>
+      <button class="icon-btn" type="button" data-act="list" aria-label="マッチした相手">${ICON.grid}<i class="badge" data-v="cnt"></i></button>
     </header>
     <div class="dr-info" data-v="info"></div>
     <div class="dr-stage">
@@ -38,15 +42,17 @@ export default function draftScreen(root, { run }, app) {
     <footer class="dr-btns">
       <button class="rb undo" type="button" data-act="undo" aria-label="ひとつもどす">${ICON.undo}<i data-v="undos"></i></button>
       <button class="rb nope" type="button" data-act="nope" aria-label="NOPE：見送る">${ICON.x}<span>NOPE</span></button>
-      <button class="rb super" type="button" data-act="super" aria-label="SUPER LIKE：強化して獲得">${ICON.star}<span>SUPER</span></button>
-      <button class="rb like" type="button" data-act="like" aria-label="LIKE：獲得する">${ICON.heart}<span>LIKE</span></button>
-      <button class="rb info" type="button" data-act="info" aria-label="カードの詳細">${ICON.info}</button>
+      <button class="rb super" type="button" data-act="super" aria-label="SUPER LIKE：本命強化">${ICON.star}<span>SUPER</span></button>
+      <button class="rb like" type="button" data-act="like" aria-label="LIKE：マッチする">${ICON.heart}<span>LIKE</span></button>
+      <button class="rb info" type="button" data-act="info" aria-label="プロフィール詳細">${ICON.info}</button>
     </footer>`;
 
   const stack = root.querySelector('.stack');
   const V = (k) => root.querySelector(`[data-v="${k}"]`);
 
-  // ------------------------------------------------------------ 表示
+  function isHeroMatch(id) {
+    return !!(heroTag && CARD_MAP[id]?.tag === heroTag);
+  }
 
   function updateMeters() {
     const idx = Math.min(d.index + 1, d.size);
@@ -57,21 +63,23 @@ export default function draftScreen(root, { run }, app) {
     V('undos').textContent = d.undos;
     root.querySelector('[data-act="undo"]').disabled = d.undos <= 0 || !d.log.length;
     root.querySelector('[data-act="super"]').classList.toggle('empty', !canSuper(d));
+
     const pool = bonus ? [...(run.pool || []), ...d.picks] : d.picks;
-    const tags = tagsOf(pool);
+    const matchN = pool.filter((p) => isHeroMatch(p.id)).length;
     const left = remaining(d);
     let warn = '';
-    if (!bonus && d.picks.length + left < RULES.deckSize) {
-      warn = `<p class="warn">このままだと ${RULES.deckSize} 枚に届きません（足りない分は「新人タロウ」が入ります）</p>`;
+    if (!bonus && d.picks.length + left < RULES.partySize) {
+      warn = `<p class="warn">このままだと ${RULES.partySize} 人に届きません（足りない分は「新人タロウ」が入ります）</p>`;
     }
-    V('info').innerHTML = `<div class="tags">
-        ${ALL_TAGS.map((t) => `<span class="tchip${tags[t] >= 2 && t !== 'event' ? ' hot' : ''}" style="--tc:${TAGS[t].color}" title="${TAGS[t].name}">${TAGS[t].emoji}<b>${tags[t]}</b></span>`).join('')}
-        <span class="tchip avg">平均<b>${pool.length ? avgCost(pool).toFixed(1) : '-'}</b></span>
+    V('info').innerHTML = `<div class="dr-hero-bar" style="--hc:${hero?.color || '#ff3b6b'}">
+        ${hero ? `<span class="dr-hpic">${photoHTML(hero.art, { eager: true })}</span>` : ''}
+        <span class="dr-htxt">リーダー：<b>${esc(hero?.name || '')}</b></span>
+        ${heroTagInfo ? `<span class="tchip hot" style="--tc:${heroTagInfo.color}">💖 相性◎ ${heroTagInfo.emoji}${heroTagInfo.name} <b>${matchN}</b></span>` : ''}
       </div>${warn}`;
   }
 
   function makeTop(entry) {
-    const w = el(`<div class="swipe top" data-k="${esc(entry.k)}">${bigCard(entry.id, false, { superHint: true })}</div>`);
+    const w = el(`<div class="swipe top" data-k="${esc(entry.k)}">${bigCard(entry.id, false, { superHint: canSuper(d), heroMatch: isHeroMatch(entry.id) })}</div>`);
     w.querySelector('.card').insertAdjacentHTML('beforeend', STAMPS);
     bindSwipe(w);
     return w;
@@ -94,7 +102,6 @@ export default function draftScreen(root, { run }, app) {
     }
   }
 
-  /** 次のカードをめくる */
   async function reveal(first = false) {
     const entry = current(d);
     if (!entry) return;
@@ -115,9 +122,7 @@ export default function draftScreen(root, { run }, app) {
     ensureUnder();
     sfx('flip');
     const rare = card.rarity === 'SR' || card.rarity === 'SSR';
-    if (rare) {
-      top.classList.add(`glow-${card.rarity}`);
-    }
+    if (rare) top.classList.add(`glow-${card.rarity}`);
     await anim(top, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 200, easing: 'ease-out' });
     if (rare && alive) {
       sfx('rare');
@@ -169,11 +174,7 @@ export default function draftScreen(root, { run }, app) {
     w.addEventListener('pointerdown', (e) => {
       if (busy || pid !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
       pid = e.pointerId;
-      try {
-        w.setPointerCapture(pid);
-      } catch {
-        // 何もしない
-      }
+      try { w.setPointerCapture(pid); } catch { /* noop */ }
       sx = e.clientX;
       sy = e.clientY;
       t0 = performance.now();
@@ -196,10 +197,7 @@ export default function draftScreen(root, { run }, app) {
       w.classList.remove('drag');
       const dt = performance.now() - t0;
       const dist = Math.hypot(dx, dy);
-      if (cancel) {
-        springBack(w);
-        return;
-      }
+      if (cancel) { springBack(w); return; }
       if (dist < 9 && dt < 600) {
         w.style.transform = '';
         clearDrag(w);
@@ -227,16 +225,14 @@ export default function draftScreen(root, { run }, app) {
     };
     w.addEventListener('pointerup', (e) => end(e));
     w.addEventListener('pointercancel', (e) => end(e, true));
-    w.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId === pid) end(e, true);
-    });
+    w.addEventListener('lostpointercapture', (e) => { if (e.pointerId === pid) end(e, true); });
   }
 
   // ------------------------------------------------------------ 決める
 
   async function superFx(top, entry) {
     const old = top.querySelector('.card');
-    const neu = el(bigCard(entry.id, true, { superHint: false }));
+    const neu = el(bigCard(entry.id, true, { superHint: false, heroMatch: isHeroMatch(entry.id) }));
     neu.insertAdjacentHTML('beforeend', STAMPS);
     neu.querySelector('.stamp.super').style.opacity = 1;
     top.replaceChild(neu, old);
@@ -251,13 +247,12 @@ export default function draftScreen(root, { run }, app) {
       { transform: base },
       { transform: `${base === 'none' ? '' : base} scale(1.07)`, offset: 0.4 },
       { transform: base },
-    ], { duration: 560, easing: 'ease-out' });
-    await wait(motion.reduce ? 80 : 260);
+    ], { duration: 520, easing: 'ease-out' });
+    await wait(motion.reduce ? 80 : 220);
   }
 
   async function commit(act, from = { dx: 0, dy: 0 }) {
-    if (busy || !alive) return;
-    if (d.done) return;
+    if (busy || !alive || d.done) return;
     if (act === 'super' && !canSuper(d)) {
       sfx('error');
       toast('SUPER LIKE はもう使えません');
@@ -268,10 +263,7 @@ export default function draftScreen(root, { run }, app) {
     if (!top || !entry) return;
     busy = true;
     const res = decide(d, act);
-    if (!res) {
-      busy = false;
-      return;
-    }
+    if (!res) { busy = false; return; }
     if (act !== 'nope') {
       app.s.dex.got[entry.id] = 1;
       if (act === 'super') app.s.dex.sup[entry.id] = 1;
@@ -291,7 +283,7 @@ export default function draftScreen(root, { run }, app) {
       const st = top.querySelector(`.stamp.${act}`);
       if (st) st.style.opacity = 1;
     }
-    await anim(top, [{ transform: start }, { transform: endT }], { duration: act === 'super' ? 380 : 300, easing: 'cubic-bezier(.4,.1,.8,.5)', fill: 'forwards' });
+    await anim(top, [{ transform: start }, { transform: endT }], { duration: act === 'super' ? 360 : 280, easing: 'cubic-bezier(.4,.1,.8,.5)', fill: 'forwards' });
     top.remove();
     updateMeters();
     if (!alive) return;
@@ -307,7 +299,7 @@ export default function draftScreen(root, { run }, app) {
     if (busy) return;
     if (d.undos <= 0 || !d.log.length) {
       sfx('error');
-      toast(d.undos <= 0 ? 'もどせる回数がもうありません' : 'まだもどせるカードがありません');
+      toast(d.undos <= 0 ? 'もどせる回数がもうありません' : 'まだもどせる相手がいません');
       return;
     }
     busy = true;
@@ -327,7 +319,7 @@ export default function draftScreen(root, { run }, app) {
       : last.a === 'nope'
         ? `translate(${-W * 1.1}px, 20px) rotate(-30deg)`
         : `translate(0, ${-H}px)`;
-    await anim(w, [{ transform: from }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    await anim(w, [{ transform: from }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.3,1)' });
     updateMeters();
     busy = false;
   }
@@ -336,7 +328,10 @@ export default function draftScreen(root, { run }, app) {
     const entry = current(d);
     if (!entry) return;
     sfx('tap');
-    showCardDetail(entry.id, false, { note: 'カードは「スワイプ」か「下のボタン」でえらびます。' });
+    showCardDetail(entry.id, false, {
+      heroMatch: isHeroMatch(entry.id),
+      note: 'スワイプか下のボタンで LIKE / NOPE / SUPER LIKE を選べます。',
+    });
   }
 
   async function done() {
@@ -345,36 +340,34 @@ export default function draftScreen(root, { run }, app) {
     const sups = picks.filter((p) => p.sup);
     const n = picks.length;
     const inner = `<div class="dr-done">
-      <h2>${bonus ? 'ボーナス出会い おしまい！' : '出会い おしまい！'}</h2>
-      <p class="big-num"><b>${n}</b> 枚 獲得${sups.length ? ` <span class="sp">${ICON.star}${sups.length}</span>` : ''}</p>
-      ${n ? `<div class="mini-grid">${picks.slice(-12).map((p) => thumbCard(p.id, p.sup)).join('')}</div>` : '<p>カードを 1 枚も獲得しませんでした。</p>'}
-      ${!bonus && n < RULES.deckSize ? `<p class="muted">足りない ${RULES.deckSize - n} 枚は「新人タロウ」が入ります。</p>` : ''}
-      <button class="btn primary wide" type="button" data-x2>${ICON.deck}${bonus ? 'デッキを見なおす' : 'デッキを組む'}</button>
+      <h2>${bonus ? 'ボーナス出会い おしまい！' : 'マッチング完了！'}</h2>
+      <p class="big-num"><b>${n}</b> 人 マッチ${sups.length ? ` <span class="sp">${ICON.star}${sups.length}</span>` : ''}</p>
+      ${n ? `<div class="mini-grid picks-grid">${picks.map((p) => thumbCard(p.id, p.sup, { heroMatch: isHeroMatch(p.id) })).join('')}</div>` : '<p>1 人もマッチしませんでした。</p>'}
+      ${!bonus && n < RULES.partySize ? `<p class="muted">足りない ${RULES.partySize - n} 人は「新人タロウ」が同行します。</p>` : `<p class="muted">この中から、相手とデート場所を見て <b>${RULES.partySize} 人</b> 連れていこう！</p>`}
+      <button class="btn primary wide" type="button" data-x2>${ICON.sword}${bonus ? '次の 3 人を選ぶ' : run.mode === 'challenge' ? '3 人を選んで挑戦！' : 'ライバルをえらぶ'}</button>
     </div>`;
     sfx('unlock');
-    const sh = openSheet(inner, { cls: 'done-wrap', dismissable: false, label: '出会い おしまい' });
+    const sh = openSheet(inner, { cls: 'done-wrap', dismissable: false, label: 'マッチング完了' });
     sh.el.querySelector('[data-x2]').addEventListener('click', () => sh.close('ok'));
     await sh.closed;
     if (alive) app.draftDone();
   }
 
-  // ------------------------------------------------------------ メニュー・一覧
-
   function openList() {
     const picks = [...d.picks].reverse();
-    const inner = `<h2>マッチしたカード <small>${d.picks.length}/${d.maxPicks}</small></h2>
-      ${picks.length ? `<div class="card-grid">${picks.map((p) => thumbCard(p.id, p.sup, { attrs: `data-id="${p.id}" data-sup="${p.sup ? 1 : 0}" role="button" tabindex="0"` })).join('')}</div>`
-        : '<p class="muted">まだありません。右にスワイプで LIKE！</p>'}`;
-    const sh = openSheet(inner, { cls: 'list-wrap', label: 'マッチしたカード' });
-    pressable(sh.el, '.card-grid .card', { tap: (t) => showCardDetail(t.dataset.id, t.dataset.sup === '1') });
+    const inner = `<h2>マッチした相手 <small>${d.picks.length}/${d.maxPicks}</small></h2>
+      ${picks.length ? `<div class="card-grid">${picks.map((p) => thumbCard(p.id, p.sup, { heroMatch: isHeroMatch(p.id), attrs: `data-id="${p.id}" data-sup="${p.sup ? 1 : 0}" role="button" tabindex="0"` })).join('')}</div>`
+        : '<p class="muted">まだいません。右にスワイプで LIKE！</p>'}`;
+    const sh = openSheet(inner, { cls: 'list-wrap', label: 'マッチした相手' });
+    pressable(sh.el, '.card-grid .card', { tap: (t) => showCardDetail(t.dataset.id, t.dataset.sup === '1', { heroMatch: isHeroMatch(t.dataset.id) }) });
   }
 
   async function openMenu() {
-    const canEnd = !bonus && d.picks.length >= 1;
+    const canEnd = !bonus && d.picks.length >= RULES.partySize;
     const inner = `<h2>メニュー</h2>
       <div class="menu-list">
         <button class="btn wide" type="button" data-m="title">${ICON.back}タイトルにもどる<small>あとで「つづきから」再開できます</small></button>
-        ${canEnd ? `<button class="btn gold wide" type="button" data-m="end">${ICON.check}ここで終えてデッキを組む<small>${d.picks.length < RULES.deckSize ? `足りない ${RULES.deckSize - d.picks.length} 枚は「新人タロウ」になります` : `いま ${d.picks.length} 枚`}</small></button>` : ''}
+        ${canEnd ? `<button class="btn gold wide" type="button" data-m="end">${ICON.check}ここで終えて進む<small>いま ${d.picks.length} 人マッチ中</small></button>` : ''}
         <button class="btn wide" type="button" data-m="help">${ICON.question}あそびかた</button>
         <button class="btn danger wide" type="button" data-m="quit">${ICON.trash}${bonus ? 'ボーナス出会いをとばす' : 'この出会いをやめる'}</button>
       </div>`;
@@ -395,7 +388,7 @@ export default function draftScreen(root, { run }, app) {
         showHelpQuick();
       } else if (m === 'quit') {
         if (bonus) {
-          const ok = await confirmBox('ボーナス出会いをとばしますか？', 'ここまでに獲得したカードはデッキ候補に加わります。');
+          const ok = await confirmBox('ボーナス出会いをとばしますか？', 'ここまでにマッチした相手は候補に加わります。');
           if (!ok) return;
           await sh.close();
           finish(d);
@@ -403,7 +396,7 @@ export default function draftScreen(root, { run }, app) {
           app.draftDone();
           return;
         }
-        const ok = await confirmBox('この出会いをやめますか？', '獲得したカードはなくなります。', 'やめる', 'つづける', true);
+        const ok = await confirmBox('この出会いをやめますか？', 'マッチした候補はなくなります。', 'やめる', 'つづける', true);
         if (!ok) return;
         await sh.close();
         app.quitRun();
@@ -415,17 +408,14 @@ export default function draftScreen(root, { run }, app) {
   function showHelpQuick() {
     openSheet(`<h2>出会いのルール</h2>
       <div class="howto">
-        <p><b class="c-like">右へスワイプ＝LIKE</b>：プロフィールを獲得します。</p>
+        <p><b class="c-like">右へスワイプ＝LIKE</b>：デート候補に追加（最大 ${d.maxPicks} 人まで）。</p>
         <p><b class="c-nope">左へスワイプ＝NOPE</b>：見送って次の人へ。</p>
-        <p><b class="c-super">上へスワイプ＝SUPER LIKE</b>：魅力やコストを<b>強化して</b>獲得（${d.supersMax} 回まで）。特典はカードの下に出ています。</p>
-        <p>同じ<b>趣味タグ</b>（☕カフェ・🍸ナイト・🏃アクティブ・✨トレンド・💼ハイスペ）をそろえると、対戦で<b>相性マッチ（+2／+4）</b>が発動しやすくなります！</p>
-        <p>出会いは ${d.size} 人、獲得は ${d.maxPicks} 人まで（同名 ${RULES.maxCopies} 枚まで）。あとで ${RULES.deckSize} 枚を選んでデッキにします。</p>
-        <p>タップで詳細、まちがえたら ${ICON.undo} で ${d.undos} 回までもどせます。</p>
+        <p><b class="c-super">上へスワイプ＝SUPER LIKE</b>：本命として<b>魅力 +${RULES.superAtk}・ハート +${RULES.superHp}</b> 強化（${d.supersMax} 回だけ！）。</p>
+        <p><b>💖 相性◎</b> がついている人は、リーダー（${esc(hero?.name || '')}）と同じ趣味！対戦で<b>魅力 +${RULES.heroMatchAtk}・ハート +${RULES.heroMatchHp}</b> のボーナスがつきます。</p>
+        <p>出会いが終わったら、相手とデート場所を見て<b>マッチ候補から ${RULES.partySize} 人だけ</b>デートに連れていけます！</p>
       </div>
       <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '出会いのルール' });
   }
-
-  // ------------------------------------------------------------ 操作
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -445,15 +435,11 @@ export default function draftScreen(root, { run }, app) {
     if (document.querySelector('.sheet-wrap')) return;
     if (e.key === 'ArrowRight') commit('like');
     else if (e.key === 'ArrowLeft') commit('nope');
-    else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      commit('super');
-    } else if (e.key === 'Backspace' || e.key === 'z') doUndo();
+    else if (e.key === 'ArrowUp') { e.preventDefault(); commit('super'); }
+    else if (e.key === 'Backspace' || e.key === 'z') doUndo();
     else if (e.key === 'i' || e.key === 'Enter') openDetail();
   };
   document.addEventListener('keydown', onKey);
-
-  // ------------------------------------------------------------ はじめ
 
   updateMeters();
   if (d.done) {

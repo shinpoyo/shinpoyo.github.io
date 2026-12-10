@@ -1,150 +1,114 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { RULES, DRAFT, BONUS_DRAFT, TAGS } from '../js/rules.js';
-import { CARDS, CARD_MAP, COLLECTIBLE, draftPool } from '../js/cards.js';
-import { createDraft, current, decide, undo, canSuper, remaining } from '../js/draft.js';
-import { autoPick, buildDeck, deckProblems, curveOf, tagsOf, cardValue } from '../js/deck.js';
-import { describe as describeCard, superText } from '../js/text.js';
-import { createBattle, beginTurn, resolveTurn } from '../js/engine.js';
-import { planTurn } from '../js/ai.js';
-import { CPUS, cpuDeck } from '../js/cpus.js';
+import { RULES, DRAFT, BONUS_DRAFT, HEROES, SPOTS } from '../js/rules.js';
+import { COLLECTIBLE, CARD_MAP, cardStats } from '../js/cards.js';
+import { CPUS, cpuParty, cpuLeader } from '../js/cpus.js';
+import { createDraft, current, decide, undo, canSuper } from '../js/draft.js';
+import { autoParty, buildParty } from '../js/deck.js';
+import { createBattle, actUnit, useHeroSp } from '../js/engine.js';
+import { chooseMove } from '../js/ai.js';
+import { describe, superText } from '../js/text.js';
 import { mulberry32 } from '../js/util.js';
 
-test('出会いは同じ seed なら同じ順に出る', () => {
-  const a = createDraft(DRAFT, { seed: 42 });
-  const b = createDraft(DRAFT, { seed: 42 });
-  for (let i = 0; i < 10; i++) {
-    assert.deepEqual(current(a), current(b));
-    decide(a, 'nope');
-    decide(b, 'nope');
+test('10人スワイプ：同じseedなら同じ順、重複キャラなし、上限6人・SUPER 1回・もどす2回', () => {
+  const a = createDraft(DRAFT, { seed: 202604, heroTag: 'cafe' });
+  const b = createDraft(DRAFT, { seed: 202604, heroTag: 'cafe' });
+  assert.deepEqual(a.cards.map((x) => x.id), b.cards.map((x) => x.id));
+  assert.equal(a.cards.length, DRAFT.size);
+  assert.equal(new Set(a.cards.map((x) => x.id)).size, DRAFT.size, '10人すべて異なるプロフィール');
+
+  // SUPER 1回 + LIKE 5回で maxPicks(6) 到達
+  assert.equal(canSuper(a), true);
+  decide(a, 'super');
+  assert.equal(canSuper(a), false);
+  for (let i = 0; i < 5; i++) decide(a, 'like');
+  assert.equal(a.picks.length, DRAFT.maxPicks);
+  assert.equal(a.done, true);
+
+  // Undo で 1 つ戻せる
+  const c = createDraft(DRAFT, { seed: 99, heroTag: 'night' });
+  const firstId = current(c).id;
+  decide(c, 'super');
+  assert.equal(c.supers, 0);
+  undo(c);
+  assert.equal(current(c).id, firstId);
+  assert.equal(c.supers, 1);
+  assert.equal(c.undos, DRAFT.undos - 1);
+});
+
+test('ボーナス出会いはすでに持っている人を避ける＆報酬キャラは解放まで出ない', () => {
+  const rewardIds = new Set(COLLECTIBLE.filter((c) => c.reward).map((c) => c.id));
+  for (let s = 1; s <= 15; s++) {
+    const d = createDraft(DRAFT, { seed: s, unlocked: [] });
+    for (const c of d.cards) assert.equal(rewardIds.has(c.id), false);
   }
+  const owned = [{ id: 'slime' }, { id: 'goblin' }, { id: 'fairy' }];
+  const bd = createDraft(BONUS_DRAFT, { seed: 123, owned });
+  assert.equal(bd.cards.length, BONUS_DRAFT.size);
+  for (const c of bd.cards) assert.equal(owned.some((o) => o.id === c.id), false);
 });
 
-test('LIKE の上限（12枚）・SUPER LIKE の回数（2回）・終わり', () => {
-  const d = createDraft(DRAFT, { seed: 7 });
-  let supers = 0;
-  while (!d.done) {
-    const r = decide(d, canSuper(d) ? 'super' : 'like');
-    assert.ok(r);
-    if (r.action === 'super') supers++;
+test('おまかせ3人選出と新人タロウ補充', () => {
+  const pool = [
+    { id: 'slime', sup: false, k: 'a' },
+    { id: 'goblin', sup: false, k: 'b' },
+    { id: 'fairy', sup: true, k: 'c' },
+    { id: 'bat', sup: false, k: 'd' },
+    { id: 'swordsman', sup: false, k: 'e' },
+  ];
+  const keys = autoParty(pool, { heroTag: 'cafe', spotId: 'daikanyama_cafe' });
+  assert.equal(keys.length, RULES.partySize);
+  assert.ok(keys.includes('c'), 'SUPER LIKE かつ相性◎のミオが優先される');
+  assert.ok(keys.includes('a'), 'カフェ相性のほのかも選ばれる');
+
+  const short = buildParty(pool.slice(0, 1), ['a']);
+  assert.equal(short.length, RULES.partySize);
+  assert.equal(short.filter((x) => x.filler).length, 2);
+});
+
+test('全キャラ・全ライバル・全ヒーローのデータ整合性チェック', () => {
+  assert.equal(HEROES.length, 5);
+  for (const c of COLLECTIBLE) {
+    assert.ok(c.name && c.quote && c.art?.img && c.tag && c.atk > 0 && c.hp > 0);
+    const d = describe(c.id, false);
+    assert.ok(d.badge && d.line);
+    assert.ok(superText(c.id).includes('魅力'));
+    const sup = cardStats(c.id, true);
+    assert.ok(sup.atk > c.atk && sup.hp > c.hp);
   }
-  assert.equal(supers, DRAFT.supers);
-  assert.equal(d.picks.length, DRAFT.maxPicks);
-  assert.equal(current(d), null);
-  assert.equal(d.picks.filter((p) => p.sup).length, DRAFT.supers);
-});
-
-test('同名カードは上限（2枚）を持つと出てこない・同じカードは続かない', () => {
-  for (let seed = 1; seed < 30; seed++) {
-    const d = createDraft(DRAFT, { seed });
-    let prev = null;
-    while (!d.done) {
-      const c = current(d);
-      assert.notEqual(c.id, prev);
-      prev = c.id;
-      decide(d, 'like');
-    }
-    const cnt = {};
-    for (const p of d.picks) cnt[p.id] = (cnt[p.id] || 0) + 1;
-    for (const n of Object.values(cnt)) assert.ok(n <= RULES.maxCopies);
-  }
-});
-
-test('やり直しで 1 つ前にもどり、SUPER LIKE も返ってくる', () => {
-  const d = createDraft(DRAFT, { seed: 9 });
-  const first = current(d);
-  decide(d, 'super');
-  assert.equal(d.supers, DRAFT.supers - 1);
-  undo(d);
-  assert.equal(d.supers, DRAFT.supers);
-  assert.equal(d.picks.length, 0);
-  assert.deepEqual(current(d), first);
-  assert.equal(d.undos, DRAFT.undos - 1);
-});
-
-test('NOPE だけだと 16 枚で終わる', () => {
-  const d = createDraft(DRAFT, { seed: 3 });
-  let n = 0;
-  while (!d.done) {
-    decide(d, 'nope');
-    n++;
-  }
-  assert.equal(n, DRAFT.size);
-  assert.equal(remaining(d), 0);
-});
-
-test('報酬カードは解放されるまで出会いに出ない', () => {
-  assert.ok(!draftPool().some((c) => c.reward));
-  assert.ok(draftPool(['witch']).some((c) => c.id === 'witch'));
-  assert.ok(!draftPool().some((c) => c.token));
-});
-
-test('ボーナス出会いは持っている枚数も数える', () => {
-  const owned = [{ id: 'slime' }, { id: 'slime' }];
-  for (let seed = 1; seed < 40; seed++) {
-    const d = createDraft(BONUS_DRAFT, { seed, owned });
-    while (!d.done) {
-      assert.notEqual(current(d).id, 'slime');
-      decide(d, 'nope');
-    }
-  }
-});
-
-test('おまかせ編成は 10 枚・同名 2 枚まで。足りなければ新人タロウで補充', () => {
-  const d = createDraft(DRAFT, { seed: 11 });
-  while (!d.done) decide(d, canSuper(d) ? 'super' : 'like');
-  const keys = autoPick(d.picks);
-  assert.equal(keys.length, RULES.deckSize);
-  const deck = buildDeck(d.picks, keys);
-  assert.equal(deck.length, RULES.deckSize);
-  assert.deepEqual(deckProblems(deck), []);
-  const small = buildDeck(d.picks.slice(0, 4), d.picks.slice(0, 4).map((p) => p.k));
-  assert.equal(small.length, RULES.deckSize);
-  assert.equal(small.filter((c) => c.filler).length, 6);
-  assert.equal(curveOf(deck).reduce((a, b) => a + b, 0), RULES.deckSize);
-  assert.equal(Object.values(tagsOf(deck)).reduce((a, b) => a + b, 0), RULES.deckSize);
-});
-
-test('すべてのカードに説明文・写真・タグ・SUPER強化がある', () => {
-  for (const c of CARDS) {
-    const d = describeCard(c.id);
-    assert.ok(Array.isArray(d.lines));
-    assert.ok(c.art?.img, `${c.id} art`);
-    assert.ok(c.quote, `${c.id} quote`);
-    assert.ok(TAGS[c.tag], `${c.id} tag`);
-    assert.ok(c.cost >= 1 && c.cost <= 5, `${c.id} cost 1..5`);
-    if (c.type === 'spell') assert.ok(d.lines.length > 0, `${c.id} spell text`);
-    assert.ok(Number.isFinite(cardValue(c.id)));
-  }
-  for (const c of COLLECTIBLE) assert.ok(superText(c.id), `${c.id} super text`);
-});
-
-test('CPU のデッキは 10 枚・同名 2 枚まで・カードが存在する', () => {
   for (const cpu of CPUS) {
-    const deck = cpuDeck(cpu);
-    assert.equal(deck.length, RULES.deckSize, cpu.id);
-    assert.deepEqual(deckProblems(deck), [], cpu.id);
-    for (const c of deck) assert.ok(CARD_MAP[c.id], c.id);
-    assert.ok(CARD_MAP[cpu.reward]?.reward, `${cpu.id} reward`);
+    const p = cpuParty(cpu);
+    assert.equal(p.length, RULES.partySize);
+    for (const m of p) assert.ok(CARD_MAP[m.id], `${cpu.id} missing ${m.id}`);
+    assert.ok(CARD_MAP[cpu.reward], `${cpu.id} reward missing`);
   }
 });
 
-test('AI どうしの 5 ターン対戦が最後まで確実に進む（60 試合）', () => {
-  let finished = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const rnd = mulberry32(seed);
-    const a = CPUS[seed % CPUS.length];
-    const b = CPUS[(seed * 7 + 3) % CPUS.length];
-    const st = createBattle({ decks: [cpuDeck(a), cpuDeck(b)], first: seed % 2, rnd });
-    for (let t = 0; t < RULES.turns; t++) {
-      beginTurn(st);
-      const p0 = planTurn(st, 0, ['easy', 'normal', 'hard'][seed % 3], rnd);
-      const p1 = planTurn(st, 1, ['easy', 'normal', 'hard'][(seed + 1) % 3], rnd);
-      resolveTurn(st, [p0, p1]);
+test('AI どうしの 3人パーティ対戦が最後まで確実に決着する（50 試合）', () => {
+  const rnd = mulberry32(424242);
+  for (let g = 0; g < 50; g++) {
+    const hero = HEROES[g % HEROES.length];
+    const cpu = CPUS[g % CPUS.length];
+    const d = createDraft(DRAFT, { seed: g + 100, heroTag: hero.tag });
+    while (!d.done) decide(d, canSuper(d) && d.index === 2 ? 'super' : 'like');
+    const spotId = SPOTS[g % SPOTS.length].id;
+    const myKeys = autoParty(d.picks, { heroTag: hero.tag, spotId });
+    const st = createBattle({
+      parties: [buildParty(d.picks, myKeys), cpuParty(cpu)],
+      heroes: [hero, cpuLeader(cpu)],
+      spotId,
+      first: g % 2,
+      rnd,
+    });
+    for (let guard = 0; guard < 40 && st.winner === null; guard++) {
+      const pi = st.active;
+      const mv = chooseMove(st, pi, pi === 0 ? 'normal' : cpu.level, rnd);
+      if (mv.useSp) useHeroSp(st, pi);
+      if (st.winner !== null) break;
+      assert.ok(mv.slot !== null && mv.target !== null);
+      actUnit(st, pi, mv.slot, mv.target);
     }
-    assert.notEqual(st.winner, null, `seed ${seed} は 5 ターンで決着する`);
-    finished++;
+    assert.ok(st.winner === 0 || st.winner === 1 || st.winner === 'draw', `game ${g} ended`);
   }
-  assert.equal(finished, 60);
 });
