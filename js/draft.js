@@ -1,16 +1,13 @@
-// 出会い（カード選択）の進み方。状態はそのまま JSON で保存できる形にしている
-//
-// 提示されるカードはランダム（レアリティの重みつき）。ただし
-//   ・すでに 3 枚持っているカードは出ない
-//   ・同じカードは続けて出ない
-//   ・コストの軽い・中くらい・重いがかたよりすぎないよう、少しだけ出やすさを調整する
+// 出会い（16 枚スワイプ・最大 12 枚獲得・SUPER LIKE 2 回）の進行ロジック
+// 状態はそのまま JSON で保存できる形にしている
 
 import { RULES, DRAFT, RARITIES } from './rules.js';
 import { draftPool, CARD_MAP } from './cards.js';
 import { mulberry32, pickWeighted, clamp } from './util.js';
 
-const BUCKET_TARGET = [0.42, 0.4, 0.18];
-const bucketOf = (cost) => (cost <= 2 ? 0 : cost <= 4 ? 1 : 2);
+// 1〜5 コスト帯のバランス（低 1-2: 46%、中 3: 30%、高 4-5: 24%）
+const BUCKET_TARGET = [0.46, 0.30, 0.24];
+const bucketOf = (cost) => (cost <= 2 ? 0 : cost <= 3 ? 1 : 2);
 
 /**
  * @param {object} cfg DRAFT か BONUS_DRAFT
@@ -48,6 +45,12 @@ function generate(d) {
   for (const c of pool) tier[c.rarity] = (tier[c.rarity] || 0) + 1;
   const buckets = [0, 0, 0];
   let spells = 0;
+  // 獲得済みタグが少し出やすくなると相性ビルドが楽しい（微ブースト）
+  const tagHave = {};
+  for (const p of d.picks) {
+    const t = CARD_MAP[p.id]?.tag;
+    if (t && t !== 'event') tagHave[t] = (tagHave[t] || 0) + 1;
+  }
   for (const q of d.queue) {
     const c = CARD_MAP[q.id];
     buckets[bucketOf(c.cost)]++;
@@ -60,7 +63,8 @@ function generate(d) {
     let w = RARITIES[c.rarity].weight / tier[c.rarity];
     const b = bucketOf(c.cost);
     w *= clamp(BUCKET_TARGET[b] / ((buckets[b] + 1) / (i + 3)), 0.5, 2);
-    if (c.type === 'spell') w *= clamp(0.25 / ((spells + 1) / (i + 4)), 0.5, 2);
+    if (c.type === 'spell') w *= clamp(0.22 / ((spells + 1) / (i + 4)), 0.5, 2);
+    if (c.tag !== 'event' && tagHave[c.tag]) w *= 1 + Math.min(0.45, tagHave[c.tag] * 0.14);
     return w;
   });
   const c = pickWeighted(pool, weights, rnd) || pool[Math.floor(rnd() * pool.length)];

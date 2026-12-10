@@ -1,12 +1,12 @@
-// 保存（ブラウザの localStorage）。保存できない環境（プライベートブラウズなど）でも遊べるよう、失敗は無視する
+// 保存（ブラウザの localStorage）。新システム（10枚デッキ・デートスポット対決）用に v2 キーで管理
 
-const KEY = 'swipedeck.v1';
+const KEY = 'swipedeck.v2';
 
 export const SLOTS = 3; // デッキを保存できる数
 
 export function defaults() {
   return {
-    v: 1,
+    v: 2,
     settings: { sound: true, fast: false, reduce: false },
     beaten: [], // 勝ったことのある CPU の id
     unlocked: [], // 出会いに加わった報酬カードの id
@@ -26,7 +26,7 @@ function isObj(o) {
 /** 読みこんだデータを、今の形に合わせる（欠けたところは初期値） */
 export function normalize(data) {
   const base = defaults();
-  if (!isObj(data) || data.v !== 1) return base;
+  if (!isObj(data) || data.v !== 2) return base;
   const out = { ...base };
   for (const key of Object.keys(base)) {
     const b = base[key];

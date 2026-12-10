@@ -1,5 +1,6 @@
 // タイトル画面（マッチングアプリ風ホーム）
 
+import { DRAFT, RULES } from '../rules.js';
 import { CARDS, COLLECTIBLE } from '../cards.js';
 import { CPUS } from '../cpus.js';
 import { thumbCard } from '../ui/cardview.js';
@@ -40,13 +41,13 @@ export default function titleScreen(root, params, app) {
         <span class="brand-ico" aria-hidden="true">${ICON.heart}</span>
         <h1 class="logo"><span class="l1">SWIPE</span><span class="l2">DECK</span></h1>
       </div>
-      <p class="tag">スワイプで出会って、デッキで勝つ。</p>
+      <p class="tag">スワイプで出会って、3つのデートスポットを制覇。</p>
     </div>
     <nav class="ttl-menu">
       ${s.run ? `<button class="btn green big" type="button" data-act="resume">${ICON.play}<span>つづきから<small>${esc(app.runLabel())}</small></span></button>` : ''}
-      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプチャレンジ<small>36 人の出会いから、デッキを作る</small></span></button>
-      <button class="btn blue big${hasDeck ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>CPUバトル<small>${hasDeck ? `「${esc(s.current.name)}」で 5 人と対戦` : 'まずはスワイプでデッキを作ろう'}</small></span></button>
-      <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>連勝チャレンジ<small>新しいデッキで 5 連勝をめざす</small></span></button>
+      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプチャレンジ<small>${DRAFT.size} 人の出会いから、${RULES.deckSize} 枚デッキを作る</small></span></button>
+      <button class="btn blue big${hasDeck ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>CPUバトル<small>${hasDeck ? `「${esc(s.current.name)}」で ${RULES.turns} ターン対決` : 'まずはスワイプでデッキを作ろう'}</small></span></button>
+      <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>連勝チャレンジ<small>${RULES.deckSize} 枚デッキで 5 人抜きをめざす</small></span></button>
     </nav>
     <div class="ttl-sub">
       <button type="button" class="sub-btn" data-act="deck">${ICON.deck}<span>デッキ</span></button>

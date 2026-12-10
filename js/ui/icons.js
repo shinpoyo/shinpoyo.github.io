@@ -53,6 +53,7 @@ export const ICON = {
 };
 
 export const KW_ICON = {
-  fly: ICON.fly, pierce: ICON.pierce, double: ICON.double, sweep: ICON.sweep, poison: ICON.poison,
-  drain: ICON.drain, barrier: ICON.barrier, armor: ICON.armor, grow: ICON.grow, regen: ICON.regen,
+  guard: ICON.shield,
+  grow: ICON.grow,
+  charm: ICON.heart,
 };

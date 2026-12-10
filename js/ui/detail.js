@@ -1,9 +1,9 @@
 // カードの詳細（プロフィール詳細シート）。見るだけで、選んだことにはならない
 
 import { CARD_MAP, cardStats } from '../cards.js';
-import { KEYWORDS, RARITIES, ROLES, STATUS } from '../rules.js';
+import { KEYWORDS, RARITIES, TAGS } from '../rules.js';
 import { describe, superText } from '../text.js';
-import { bigCard, ROLE_LABEL } from './cardview.js';
+import { bigCard } from './cardview.js';
 import { ICON, KW_ICON } from './icons.js';
 import { openSheet, esc } from './dom.js';
 
@@ -18,19 +18,20 @@ function kwRows(kw) {
  * @param {string} id
  * @param {boolean} sup
  * @param {object} [o]
- * @param {object} [o.unit] 場にいるユニット（いまの数字を出す）
+ * @param {object} [o.unit] 場にいるユニット（いまの魅力を出す）
  * @param {boolean} [o.toggle] SUPER LIKE 版を見くらべるボタン
  * @param {string} [o.note] 下に出す一言
  */
 export function showCardDetail(id, sup = false, o = {}) {
   const c = CARD_MAP[id];
+  const tag = TAGS[c.tag];
   let showSup = sup;
   const render = () => {
     const d = describe(id, showSup || (o.unit ? o.unit.sup : false));
     const kw = o.unit ? [...new Set([...d.kw, ...o.unit.kw])] : d.kw;
     const s = cardStats(id, showSup);
     const now = o.unit
-      ? `<div class="now">いま：攻撃 ${o.unit.atk}・耐久 ${o.unit.hp}/${o.unit.maxHp}${o.unit.frozen ? `・<span title="${esc(STATUS.frozen.desc)}">凍結中</span>` : ''}${o.unit.shield ? '・バリアあり' : ''}</div>`
+      ? `<div class="now">いまの魅力：<b>${o.unit.power}</b>（基本 ${o.unit.base}${o.unit.kw.includes('guard') ? '・鉄壁ガードあり' : ''}）</div>`
       : '';
     const tags = c.tags?.length
       ? `<div class="tag-row">${c.tags.map((t) => `<span class="htag">#${esc(t)}</span>`).join('')}</div>`
@@ -43,7 +44,7 @@ export function showCardDetail(id, sup = false, o = {}) {
       ${tags}
       <div class="meta">
         <span class="pill rr r-${c.rarity}">${c.rarity}・${RARITIES[c.rarity].name}</span>
-        <span class="pill rc role-${c.role}">${ROLE_LABEL[c.role]}：${esc(ROLES[c.role].desc)}</span>
+        ${tag ? `<span class="pill tc" style="--tc:${tag.color}">${tag.emoji} ${tag.name}：${esc(tag.desc)}</span>` : ''}
         <span class="pill">${s.type === 'unit' ? 'プロフィール' : 'イベント'}・コスト ${s.cost}</span>
       </div>
       ${now}

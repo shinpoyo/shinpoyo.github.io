@@ -9,7 +9,7 @@ import { thumbCard } from '../ui/cardview.js';
 import { ICON } from '../ui/icons.js';
 import { esc, openSheet } from '../ui/dom.js';
 import { sfx } from '../audio.js';
-import { curveHTML } from './deck.js';
+import { curveHTML, tagsHTML } from './deck.js';
 
 const LEVEL = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
 
@@ -66,14 +66,14 @@ export default function selectScreen(root, params, app) {
           <p class="vs-title">${esc(cpu.title)}${cpu.area ? ` ・ ${esc(cpu.area)}` : ''}</p>
           <h2>${esc(cpu.name)}${cpu.age ? ` <small>${cpu.age}</small>` : ''}</h2>
           ${starsHTML(cpu.stars)}
-          <p class="vs-meta">HP ${cpu.hp} ・ 強さ「${LEVEL[cpu.level]}」</p>
+          <p class="vs-meta">${RULES.turns} ターン・${RULES.spots} スポット対決 ・ 強さ「${LEVEL[cpu.level]}」</p>
         </div>
       </div>
       <p class="bubble">${esc(cpu.lines.start)}</p>
       <p class="vs-desc">${esc(cpu.desc)}</p>
       ${rw ? `<div class="vs-reward">${thumbCard(rw.id)}<p>${won ? 'ごほうびはもう獲得しています。' : `<b>はじめて勝つと</b>「${esc(rw.name)}」が出会いに出るようになり、次の相手があらわれます。`}</p></div>` : ''}
-      <div class="vs-deck"><p><b>あなたのデッキ</b> ${real.length} 枚${real.length < RULES.deckSize ? `＋新人タロウ ${RULES.deckSize - real.length} 枚` : ''}</p>${curveHTML(deck)}</div>
-      <button class="btn primary wide xl" type="button" data-go>${ICON.sword}たたかう！</button>
+      <div class="vs-deck"><p><b>あなたのデッキ</b> ${real.length} 枚${real.length < RULES.deckSize ? `＋新人タロウ ${RULES.deckSize - real.length} 枚` : ''}</p>${curveHTML(deck)}${tagsHTML(deck)}</div>
+      <button class="btn primary wide xl" type="button" data-go>${ICON.sword}デート対決へ！</button>
     </div>`;
     const sh = openSheet(inner, { cls: 'vs-wrap', label: `${cpu.name}と対戦` });
     sh.el.querySelector('[data-go]').addEventListener('click', async () => {

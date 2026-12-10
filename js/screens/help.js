@@ -1,6 +1,6 @@
-// あそびかた
+// あそびかた（10枚デッキ × 5ターン × 3デートスポット対決）
 
-import { RULES, DRAFT, BONUS_DRAFT, KEYWORDS, KW_ORDER } from '../rules.js';
+import { RULES, DRAFT, BONUS_DRAFT, KEYWORDS, KW_ORDER, UNIT_TAGS, TAGS } from '../rules.js';
 import { CPUS } from '../cpus.js';
 import { ICON, KW_ICON } from '../ui/icons.js';
 import { sfx } from '../audio.js';
@@ -15,10 +15,10 @@ export default function helpScreen(root, params, app) {
       <section class="panel hs flow">
         <h2>ゲームの流れ</h2>
         <ol class="steps">
-          <li><i class="c-like">${ICON.heart}</i><b>出会う</b><span>スワイプでカードをえらぶ</span></li>
+          <li><i class="c-like">${ICON.heart}</i><b>出会う</b><span>${DRAFT.size} 人をスワイプ</span></li>
           <li><i class="c-blue">${ICON.deck}</i><b>組む</b><span>${RULES.deckSize} 枚のデッキに</span></li>
-          <li><i class="c-orange">${ICON.sword}</i><b>戦う</b><span>CPU と対戦</span></li>
-          <li><i class="c-gold">${ICON.trophy}</i><b>ごほうび</b><span>新しいカードと相手</span></li>
+          <li><i class="c-orange">${ICON.sword}</i><b>対決</b><span>3 スポット 5 ターン</span></li>
+          <li><i class="c-gold">${ICON.trophy}</i><b>ごほうび</b><span>新しい相手＆カード</span></li>
         </ol>
       </section>
 
@@ -30,51 +30,48 @@ export default function helpScreen(root, params, app) {
           <div class="sg like"><b>${ICON.heart}LIKE</b><span>右 →</span><small>獲得する</small></div>
         </div>
         <ul>
-          <li>カードは 1 枚ずつ、ランダムにあらわれます。出会いは <b>${DRAFT.size} 枚</b>、獲得は <b>${DRAFT.maxPicks} 枚</b>まで。</li>
-          <li><b>SUPER LIKE</b> は ${DRAFT.supers} 回だけ。カードごとに決まった強化（攻撃+1、コスト-1、能力がつく など）がついた状態で手に入ります。何が強くなるかはカードの下に出ています。</li>
-          <li>カードを<b>タップ</b>すると詳しい説明。タップしただけでは選んだことになりません。</li>
-          <li>スワイプが苦手なら、下の <b>NOPE・SUPER・LIKE</b> ボタンでも選べます。${ICON.undo} で ${DRAFT.undos} 回までもどせます。</li>
-          <li>同じカードは ${RULES.maxCopies} 枚まで。めずらしいカード（R・SR・SSR）ほど出にくくなっています。</li>
+          <li>出会いは <b>${DRAFT.size} 人</b>、獲得は <b>${DRAFT.maxPicks} 人</b>まで（同名カードは ${RULES.maxCopies} 枚まで）。</li>
+          <li><b>SUPER LIKE</b> は ${DRAFT.supers} 回だけ。魅力アップ・コストダウン・特殊能力つきで手に入ります。</li>
+          <li>カードを<b>タップ</b>すると詳しいプロフィールを確認できます（選んだことにはなりません）。</li>
+          <li>スワイプが苦手なら下のボタンでも操作OK。${ICON.undo} で ${DRAFT.undos} 回までもどせます。</li>
         </ul>
       </section>
 
       <section class="panel hs">
-        <h2>${ICON.deck} デッキ</h2>
+        <h2>${ICON.deck} ${RULES.deckSize} 枚デッキ＆趣味タグ</h2>
+        <div class="tags help-tags">${UNIT_TAGS.map((t) => `<span class="tchip hot" style="--tc:${TAGS[t].color}">${TAGS[t].emoji}<span>${TAGS[t].name}</span></span>`).join('')}</div>
         <ul>
-          <li>獲得したカードから <b>${RULES.deckSize} 枚</b>をえらびます。はじめは「おまかせ」でえらばれています。</li>
-          <li>足りないときは「新人タロウ（1 コスト 1/2）」が入ります。</li>
-          <li>コストの軽いカードが少ないと、序盤に何もできません。グラフでかたよりを見ましょう。</li>
-          <li>デッキは ${ICON.save} から 3 つまで保存できます。</li>
+          <li>獲得したカードから <b>${RULES.deckSize} 枚</b>をえらびます（最初は「おまかせ」で自動編成）。</li>
+          <li>足りない分は「新人タロウ（コスト 1・魅力 2）」が自動で入ります。</li>
+          <li><b>同じ趣味タグを 3〜4 枚そろえる</b>と、対戦で「相性マッチ」が発動しやすくなり強力です！</li>
+          <li>お気に入りデッキは ${ICON.save} から 3 つまで保存できます。</li>
         </ul>
       </section>
 
       <section class="panel hs">
-        <h2>${ICON.sword} 対戦</h2>
+        <h2>${ICON.sword} 3 デートスポット対決（全 ${RULES.turns} ターン）</h2>
         <ul>
-          <li>相手の <b>HP を 0</b> にすれば勝ち。あなたの HP は ${RULES.heroHp}。</li>
-          <li><b>エネルギー</b>は毎ターン 1 ずつ増えます（最大 ${RULES.energyCap}）。カード左上の <span class="gem">3</span> がコスト。</li>
-          <li>場には<b>左・中・右の 3 レーン</b>。手札をタップ → 出したいレーンをタップでメンバーを出します。いるレーンに出すと入れかわります。</li>
-          <li><b>ターン終了</b>で、自分のメンバーが<b>左から順に攻撃</b>。正面に敵がいればそれを、いなければ相手の HP を攻撃します。<b>反撃はありません</b>。</li>
-          <li>メンバーは<b>出したターンからすぐ</b>攻撃します。イベントカードは使うとすぐ効果が出て、場には残りません。</li>
-          <li>最初の手札は先攻 ${RULES.startHand[0]} 枚・後攻 ${RULES.startHand[1]} 枚。手札は ${RULES.handMax} 枚まで。山札がなくなると、引くたびにダメージ。</li>
-          <li>おたがいで ${RULES.turnLimit} ターンたっても決着しないときは、HP の多いほうの勝ちです。</li>
+          <li>場にはランダムな <b>3 つのデートスポット</b>が出現。それぞれのスポットで合計<b>魅力</b>を競います。</li>
+          <li><b>全 ${RULES.turns} ターン終了時</b>に、より多くのスポットを制圧した方の勝ち！（制圧数が同じなら 3 スポットの合計魅力で決着）</li>
+          <li><b>アプローチPt（コスト）</b>は 1 ターン目 1 → 2 → 3 → 4 → 5 と毎ターン増加。1 スポットに片側 <b>${RULES.slotsPerSpot} 人まで</b>配置できます。</li>
+          <li>手札からカードを出したいスポットに<b>予約</b>し、<b>「アピール！」</b>を押すとおたがい<b>同時公開</b>で解決されます（予約したメンバーはタップで取り消しOK）。</li>
+          <li><b>💖 相性マッチ</b>：同じスポットに<b>同じ趣味タグが 2 人そろうと魅力 +${RULES.pairBonus[2]}、3 人で +${RULES.pairBonus[3]}</b> のボーナス！</li>
+          <li>各デートスポットには「カフェは魅力 +2」「3 人そろうと全員 +2」などの固有ルールがあります。スポット名をタップすると詳細を確認できます。</li>
         </ul>
       </section>
 
       <section class="panel hs">
         <h2>能力（キーワード）</h2>
-        <div class="kw-list">${KW_ORDER.map((k) => `<div class="kw-row"><span class="k">${KW_ICON[k]}${KEYWORDS[k].name}</span><p>${KEYWORDS[k].desc}</p></div>`).join('')}
-          <div class="kw-row"><span class="k">${ICON.snow}凍結</span><p>次の攻撃をしない（そのあと元にもどる）。</p></div>
-        </div>
-        <p class="muted small">「登場時」は出したとき、「倒れたとき」は倒されたとき、「ターン開始時」は自分のターンのはじめに効果が出ます。</p>
+        <div class="kw-list">${KW_ORDER.map((k) => `<div class="kw-row"><span class="k">${KW_ICON[k]}${KEYWORDS[k].name}</span><p>${KEYWORDS[k].desc}</p></div>`).join('')}</div>
+        <p class="muted small">「登場時」は公開した瞬間、「常時」は場にいるあいだずっと、「終了時」は毎ターンの終わりに発動します。</p>
       </section>
 
       <section class="panel hs">
         <h2>${ICON.flag} モード</h2>
         <dl class="modes">
-          <dt>スワイプチャレンジ</dt><dd>${DRAFT.size} 枚の出会いから、新しいデッキを作ります。作ったデッキは「いまのデッキ」になります。</dd>
-          <dt>CPUバトル</dt><dd>いまのデッキで ${CPUS.length} 人の CPU と対戦。はじめて勝つと<b>ごほうびカード</b>が出会いに出るようになり、次の相手があらわれます。</dd>
-          <dt>連勝チャレンジ</dt><dd>新しいデッキで ${CPUS.length} 人に続けて挑みます。勝つたびに<b>ボーナス出会い</b>（${BONUS_DRAFT.size} 枚から ${BONUS_DRAFT.maxPicks} 枚・SUPER LIKE ${BONUS_DRAFT.supers} 回）。負けたらおしまい。</dd>
+          <dt>スワイプチャレンジ</dt><dd>${DRAFT.size} 人の出会いから新しい ${RULES.deckSize} 枚デッキを作ります。</dd>
+          <dt>CPUバトル</dt><dd>いまのデッキで ${CPUS.length} 人のライバルと対決。初勝利で<b>ごほうびカード</b>が解放され、次のライバルに挑戦できます。</dd>
+          <dt>連勝チャレンジ</dt><dd>新しいデッキで ${CPUS.length} 人抜きに挑戦！勝つたびに<b>ボーナス出会い</b>（${BONUS_DRAFT.size} 人から ${BONUS_DRAFT.maxPicks} 人・SUPER LIKE ${BONUS_DRAFT.supers} 回）で強化できます。</dd>
         </dl>
       </section>
 

@@ -1,9 +1,9 @@
 // 出会い（カード選択）画面：右で LIKE、左で NOPE、上で SUPER LIKE。タップは詳細を見るだけ
 
-import { RULES } from '../rules.js';
+import { RULES, TAGS, ALL_TAGS } from '../rules.js';
 import { CARD_MAP } from '../cards.js';
 import { current, decide, undo as undoDraft, canSuper, remaining, finish } from '../draft.js';
-import { rolesOf, avgCost } from '../deck.js';
+import { tagsOf, avgCost } from '../deck.js';
 import { bigCard, cardBack, thumbCard } from '../ui/cardview.js';
 import { showCardDetail } from '../ui/detail.js';
 import { ICON } from '../ui/icons.js';
@@ -57,16 +57,16 @@ export default function draftScreen(root, { run }, app) {
     V('undos').textContent = d.undos;
     root.querySelector('[data-act="undo"]').disabled = d.undos <= 0 || !d.log.length;
     root.querySelector('[data-act="super"]').classList.toggle('empty', !canSuper(d));
-    const roles = rolesOf(d.picks);
     const pool = bonus ? [...(run.pool || []), ...d.picks] : d.picks;
+    const tags = tagsOf(pool);
     const left = remaining(d);
     let warn = '';
     if (!bonus && d.picks.length + left < RULES.deckSize) {
       warn = `<p class="warn">このままだと ${RULES.deckSize} 枚に届きません（足りない分は「新人タロウ」が入ります）</p>`;
     }
-    V('info').innerHTML = `<div class="roles">
-        ${['atk', 'def', 'sup', 'spl'].map((r) => `<span class="rchip role-${r}"><i></i>${{ atk: '攻撃', def: '防御', sup: '補助', spl: 'イベント' }[r]} <b>${roles[r]}</b></span>`).join('')}
-        <span class="rchip avg">平均コスト <b>${pool.length ? avgCost(pool).toFixed(1) : '-'}</b></span>
+    V('info').innerHTML = `<div class="tags">
+        ${ALL_TAGS.map((t) => `<span class="tchip${tags[t] >= 2 && t !== 'event' ? ' hot' : ''}" style="--tc:${TAGS[t].color}" title="${TAGS[t].name}">${TAGS[t].emoji}<b>${tags[t]}</b></span>`).join('')}
+        <span class="tchip avg">平均<b>${pool.length ? avgCost(pool).toFixed(1) : '-'}</b></span>
       </div>${warn}`;
   }
 
@@ -415,12 +415,12 @@ export default function draftScreen(root, { run }, app) {
   function showHelpQuick() {
     openSheet(`<h2>出会いのルール</h2>
       <div class="howto">
-        <p><b class="c-like">右へスワイプ＝LIKE</b>：カードを獲得します。</p>
-        <p><b class="c-nope">左へスワイプ＝NOPE</b>：見送って次のカードへ。</p>
-        <p><b class="c-super">上へスワイプ＝SUPER LIKE</b>：カードを<b>強化して</b>獲得します（${d.supersMax} 回まで）。何が強くなるかはカードの下に書いてあります。</p>
-        <p>カードを<b>タップ</b>すると詳しい説明が見られます（選んだことにはなりません）。</p>
-        <p>出会いは ${d.size} 枚、獲得は ${d.maxPicks} 枚まで。同じカードは ${RULES.maxCopies} 枚までしか出てきません。</p>
-        <p>まちがえたら ${ICON.undo} で ${d.undos} 回までもどせます。</p>
+        <p><b class="c-like">右へスワイプ＝LIKE</b>：プロフィールを獲得します。</p>
+        <p><b class="c-nope">左へスワイプ＝NOPE</b>：見送って次の人へ。</p>
+        <p><b class="c-super">上へスワイプ＝SUPER LIKE</b>：魅力やコストを<b>強化して</b>獲得（${d.supersMax} 回まで）。特典はカードの下に出ています。</p>
+        <p>同じ<b>趣味タグ</b>（☕カフェ・🍸ナイト・🏃アクティブ・✨トレンド・💼ハイスペ）をそろえると、対戦で<b>相性マッチ（+2／+4）</b>が発動しやすくなります！</p>
+        <p>出会いは ${d.size} 人、獲得は ${d.maxPicks} 人まで（同名 ${RULES.maxCopies} 枚まで）。あとで ${RULES.deckSize} 枚を選んでデッキにします。</p>
+        <p>タップで詳細、まちがえたら ${ICON.undo} で ${d.undos} 回までもどせます。</p>
       </div>
       <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '出会いのルール' });
   }

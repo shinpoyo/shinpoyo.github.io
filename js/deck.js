@@ -1,59 +1,45 @@
-// デッキまわり：カードの価値の目安・おまかせ編成・チェック
+// デッキまわり（10 枚デッキ・趣味タグ相性対応のおまかせ編成）
 
-import { RULES, RARITIES } from './rules.js';
+import { RULES, RARITIES, ALL_TAGS, UNIT_TAGS } from './rules.js';
 import { CARD_MAP, cardStats } from './cards.js';
-
-const KW_VALUE = {
-  fly: (s) => s.atk * 0.55,
-  double: (s) => s.atk * 0.9,
-  poison: () => 2.6,
-  pierce: () => 0.5,
-  sweep: (s) => s.atk * 0.45,
-  drain: (s) => s.atk * 0.35,
-  barrier: () => 1.6,
-  armor: () => 1.6,
-  grow: () => 2.4,
-  regen: () => 1.2,
-};
 
 function fxValue(f, s) {
   const n = f.n || 0;
   switch (f.op) {
-    case 'dmgFront': return n * 0.8;
-    case 'dmgEnemyUnits': return n * (s.type === 'spell' ? 1.8 : 1.6);
-    case 'dmgHero': return n * 0.9;
-    case 'healHero': return f.on === 'start' ? n * 1.6 : n * 0.55;
-    case 'draw': return n * 1.8;
-    case 'buffAdj': return ((f.a || 0) + (f.h || 0)) * 0.9;
-    case 'buffTarget': return ((f.a || 0) + (f.h || 0)) * 1.0;
-    case 'summonAdj': return 1.8;
-    case 'summonEmpty': return 3.6;
-    case 'returnHand': return 3;
-    case 'freezeFront': return 1.5;
-    case 'destroyFront': return 5;
-    case 'dmgTarget': return n * 1.3;
-    case 'freezeTarget': return 1.2;
-    case 'destroyTarget': return 7;
-    case 'giveKw': return 2;
+    case 'buffSpotAllies': return n * 1.9;
+    case 'buffOtherSpots': return n * 2.4;
+    case 'buffAllAllies': return n * 3.8;
+    case 'buffTagAll': return n * 2.4;
+    case 'debuffSpotEnemies': return n * 2.1;
+    case 'debuffAllEnemies': return n * 3.2;
+    case 'debuffStrongest': return n * 1.3;
+    case 'destroyStrongest': return 6.2;
+    case 'moveEnemy': return 2.4;
+    case 'summonHere': return 2.5;
+    case 'summonOther': return 2.6;
+    case 'summonAll': return 5.5;
+    case 'draw': return n * 2.1;
+    case 'nextEnergy': return n * 2.2;
+    case 'giveGuard': return 1.8;
+    case 'soloBonus': return n * 0.9;
+    case 'duoBonus': return n * 1.1;
+    case 'crowdBonus': return n * 1.5;
+    case 'rivalBonus': return n * 1.4;
+    case 'auraSpot': return n * 1.8;
+    case 'auraTag': return n * 2.5;
     default: return 0;
   }
 }
 
-/** 強さの目安（コストあたりの得）。おまかせ編成とシミュレーションの「選ぶ人」が使う */
+/** 単体の強さの目安（コストあたりの得）。おまかせ編成とシミュレーションが使う */
 export function cardValue(id, sup = false) {
   const s = cardStats(id, sup);
-  let v = 0;
-  if (s.type === 'unit') {
-    v += 1 + s.atk * 1.0 + s.hp * 0.75;
-    for (const k of s.kw) v += KW_VALUE[k] ? KW_VALUE[k](s) : 0;
-  }
-  for (const f of s.fx) {
-    let x = fxValue(f, s);
-    if (f.on === 'start' && f.op === 'dmgFront') x = f.n * 1.6;
-    v += x;
-  }
-  // コストに対する得。大きいカードは一度に動くので少し得
-  return v - s.cost * 1.85 + (s.cost >= 5 ? 0.6 : 0) + 2;
+  let v = s.type === 'unit' ? s.power : 0;
+  if (s.kw.includes('guard')) v += 1.0;
+  if (s.kw.includes('grow')) v += 2.4;
+  if (s.kw.includes('charm')) v += 2.2;
+  for (const f of s.fx) v += fxValue(f, s);
+  return v - s.cost * 1.35 + (s.cost >= 4 ? 0.5 : 0) + 2;
 }
 
 export function countById(cards) {
@@ -62,19 +48,23 @@ export function countById(cards) {
   return m;
 }
 
-/** コストごとの枚数 [0〜1, 2, 3, 4, 5, 6, 7+] */
+/** コストごとの枚数 [1, 2, 3, 4, 5+] */
 export function curveOf(cards) {
-  const out = [0, 0, 0, 0, 0, 0, 0];
+  const out = [0, 0, 0, 0, 0];
   for (const c of cards) {
     const cost = cardStats(c.id, c.sup).cost;
-    out[Math.min(6, Math.max(0, cost - 1))]++;
+    out[Math.min(4, Math.max(0, cost - 1))]++;
   }
   return out;
 }
 
-export function rolesOf(cards) {
-  const out = { atk: 0, def: 0, sup: 0, spl: 0 };
-  for (const c of cards) out[CARD_MAP[c.id].role]++;
+/** 趣味タグごとの枚数 */
+export function tagsOf(cards) {
+  const out = Object.fromEntries(ALL_TAGS.map((t) => [t, 0]));
+  for (const c of cards) {
+    const tag = CARD_MAP[c.id]?.tag;
+    if (tag && tag in out) out[tag]++;
+  }
   return out;
 }
 
@@ -89,14 +79,21 @@ export function fillers(n, start = 0) {
 }
 
 /**
- * 獲得したカードからおまかせでデッキをえらぶ（k の配列を返す）
- * 価値の高い順に、同名 3 枚まで。コストが重すぎないように低コストを確保する
+ * 獲得したカードからおまかせで 10 枚デッキを選ぶ（k の配列を返す）
+ * 価値＋趣味タグ相性（同じタグが固まると強い）＋コストバランス（1〜2コストを最低3枚、4〜5コストは最大4枚）
  */
 export function autoPick(pool, size = RULES.deckSize) {
-  const scored = pool
-    .filter((c) => !c.filler)
-    .map((c) => ({ c, v: cardValue(c.id, c.sup) + (c.sup ? 0.3 : 0) + RARITIES[CARD_MAP[c.id].rarity].rank * 0.15 }))
+  const clean = pool.filter((c) => !c.filler);
+  const tagCnt = tagsOf(clean);
+  const scored = clean
+    .map((c) => {
+      const m = CARD_MAP[c.id];
+      const syn = m.tag !== 'event' && (tagCnt[m.tag] || 0) >= 3 ? 0.55 : 0;
+      const v = cardValue(c.id, c.sup) + (c.sup ? 0.45 : 0) + RARITIES[m.rarity].rank * 0.2 + syn;
+      return { c, v };
+    })
     .sort((a, b) => b.v - a.v);
+
   const chosen = [];
   const count = {};
   const take = (x) => {
@@ -106,15 +103,16 @@ export function autoPick(pool, size = RULES.deckSize) {
   const okCopy = (x) => (count[x.c.id] || 0) < RULES.maxCopies;
   const cost = (x) => cardStats(x.c.id, x.c.sup).cost;
 
-  // 低コスト（2 以下）を最低 6 枚、重いもの（5 以上）は最大 5 枚
+  // 低コスト（1〜2）を最低 3 枚確保
   for (const x of scored) {
-    if (chosen.filter((y) => cost(y) <= 2).length >= 6) break;
+    if (chosen.filter((y) => cost(y) <= 2).length >= 3) break;
     if (cost(x) <= 2 && okCopy(x)) take(x);
   }
+  // 重いカード（4〜5）は最大 4 枚までに抑える
   for (const x of scored) {
     if (chosen.length >= size) break;
     if (chosen.includes(x) || !okCopy(x)) continue;
-    if (cost(x) >= 5 && chosen.filter((y) => cost(y) >= 5).length >= 5) continue;
+    if (cost(x) >= 4 && chosen.filter((y) => cost(y) >= 4).length >= 4) continue;
     take(x);
   }
   for (const x of scored) {
@@ -144,15 +142,25 @@ export function deckProblems(cards, size = RULES.deckSize) {
   return out;
 }
 
-/** デッキの名前（いちばんめずらしいカードから） */
+/** デッキの名前（いちばん多い趣味タグ＋エースから命名） */
 export function deckName(pool, keys) {
   const set = new Set(keys);
   const cards = pool.filter((c) => set.has(c.k));
+  const cnt = tagsOf(cards);
+  let topTag = null;
+  let topN = 0;
+  for (const t of UNIT_TAGS) {
+    if (cnt[t] > topN) {
+      topN = cnt[t];
+      topTag = t;
+    }
+  }
   let best = null;
   for (const c of cards) {
     const m = CARD_MAP[c.id];
     const score = RARITIES[m.rarity].rank * 10 + (c.sup ? 3 : 0) + m.cost * 0.1;
     if (!best || score > best.score) best = { score, name: m.name };
   }
-  return best ? `${best.name}デッキ` : 'デッキ';
+  if (best) return `${best.name}デッキ`;
+  return topTag ? 'オリジナルデッキ' : 'デッキ';
 }

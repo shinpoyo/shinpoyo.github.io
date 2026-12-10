@@ -1,5 +1,6 @@
-// リザルト画面：勝敗・ランク・成績・MVP・ごほうび・使ったデッキ
+// リザルト画面：勝敗・3スポット結果・ランク・成績・MVP・ごほうび・使ったデッキ
 
+import { SPOT_MAP, BONUS_DRAFT } from '../rules.js';
 import { CPU_MAP } from '../cpus.js';
 import { CARD_MAP } from '../cards.js';
 import { deckName } from '../deck.js';
@@ -12,10 +13,10 @@ import { cpuFace } from './select.js';
 
 function rankOf(r) {
   if (!r.win) return null;
-  const ratio = r.hp / r.maxHp;
-  if (ratio >= 0.75) return 'S';
-  if (ratio >= 0.5) return 'A';
-  if (ratio >= 0.25) return 'B';
+  const diff = (r.totals?.[0] ?? 0) - (r.totals?.[1] ?? 0);
+  if ((r.wins?.[0] ?? 0) >= 3) return 'S';
+  if (diff >= 12) return 'A';
+  if (diff >= 5) return 'B';
   return 'C';
 }
 
@@ -35,7 +36,7 @@ export default function resultScreen(root, r, app) {
       chBlock = `<div class="rs-ch over panel"><b>記録：${ch.stage} 連勝</b><p>連勝チャレンジはここまで。ベスト記録 ${app.s.rec.best} 連勝</p></div>`;
     } else {
       const nx = CPU_MAP[ch.next];
-      chBlock = `<div class="rs-ch panel"><b>${ch.stage} 連勝！</b><p>次の相手は <b>${esc(nx.name)}</b>。その前にボーナス出会い（6 枚から 2 枚）でデッキを強くしよう。</p></div>`;
+      chBlock = `<div class="rs-ch panel"><b>${ch.stage} 連勝！</b><p>次の相手は <b>${esc(nx.name)}</b>。その前にボーナス出会い（${BONUS_DRAFT.size} 枚から ${BONUS_DRAFT.maxPicks} 枚）でデッキを強くしよう。</p></div>`;
     }
   }
 
@@ -50,9 +51,23 @@ export default function resultScreen(root, r, app) {
     </div>`;
   }
 
+  const spotsBlock = r.spots?.length
+    ? `<div class="rs-spots panel">${r.spots.map((sp) => {
+      const def = SPOT_MAP[sp.id];
+      const cls = sp.winner === 0 ? 'win' : sp.winner === 1 ? 'lose' : 'draw';
+      const label = sp.winner === 0 ? 'WIN' : sp.winner === 1 ? 'LOSE' : 'DRAW';
+      return `<div class="rs-sp ${cls}" style="--sc:${def?.color || '#ff3b6b'}">
+        <span class="rs-sp-em">${def?.emoji || '📍'}</span>
+        <b class="rs-sp-nm">${esc(def?.name || sp.id)}</b>
+        <div class="rs-sp-sc"><strong class="me">${sp.p0}</strong><span>-</span><strong class="op">${sp.p1}</strong></div>
+        <em class="rs-sp-tag">${label}</em>
+      </div>`;
+    }).join('')}</div>`
+    : '';
+
   const mvp = r.mvp
     ? `<div class="rs-mvp panel"><div class="mv-card" data-id="${r.mvp.id}" data-sup="${r.mvp.sup ? 1 : 0}">${thumbCard(r.mvp.id, r.mvp.sup)}</div>
-        <div><h3>MVP</h3><p>「${esc(CARD_MAP[r.mvp.id].name)}」が <b>${r.mvp.v}</b> ダメージ！</p></div></div>`
+        <div><h3>MVP</h3><p>「${esc(CARD_MAP[r.mvp.id].name)}」が魅力 <b>${r.mvp.power}</b> で大活躍！</p></div></div>`
     : '';
 
   let buttons = '';
@@ -84,11 +99,12 @@ export default function resultScreen(root, r, app) {
       <div class="rs-cpu" style="--cc:${cpu.color}">${cpuFace(cpu)}<p class="bubble left">${esc(r.win ? cpu.lines.lose : r.draw ? 'いい勝負だったね！' : cpu.lines.win)}</p></div>
       ${chBlock}
       ${reward}
+      ${spotsBlock}
       <div class="rs-stats panel">
-        <div><span>のこり HP</span><b>${r.hp}<small>/${r.maxHp}</small></b></div>
-        <div><span>与えたダメージ</span><b>${r.dealt}</b></div>
-        <div><span>倒したユニット</span><b>${r.kills}</b></div>
-        <div><span>使ったカード</span><b>${r.played}</b></div>
+        <div><span>制圧スポット</span><b>${r.wins?.[0] ?? 0}<small> - ${r.wins?.[1] ?? 0}</small></b></div>
+        <div><span>合計魅力</span><b>${r.totals?.[0] ?? 0}<small> - ${r.totals?.[1] ?? 0}</small></b></div>
+        <div><span>最大相性マッチ</span><b>+${r.chemPeak ?? 0}</b></div>
+        <div><span>使ったカード</span><b>${r.played ?? 0}</b></div>
       </div>
       ${mvp}
       <details class="rs-deck panel">
@@ -98,7 +114,6 @@ export default function resultScreen(root, r, app) {
     </div>
     <footer class="rs-foot">${buttons}</footer>`;
 
-  // 演出
   const head = root.querySelector('.rs-big');
   anim(head, [{ transform: 'scale(.3) rotate(-10deg)', opacity: 0 }, { transform: 'scale(1.1) rotate(-3deg)', opacity: 1, offset: 0.7 }, { transform: 'scale(1) rotate(-3deg)', opacity: 1 }], { duration: 520, easing: 'ease-out', raw: true });
   if (r.win) {

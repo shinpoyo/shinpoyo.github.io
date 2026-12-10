@@ -1,24 +1,24 @@
 // 獲得カード一覧＋デッキ編集。タップで入れる／外す、長押しか ⓘ で詳細
 
-import { RULES } from '../rules.js';
+import { RULES, TAGS, ALL_TAGS } from '../rules.js';
 import { CARD_MAP, cardStats } from '../cards.js';
 import { CPUS } from '../cpus.js';
-import { curveOf, rolesOf, avgCost, autoPick, buildDeck, deckName } from '../deck.js';
+import { curveOf, tagsOf, avgCost, autoPick, buildDeck, deckName } from '../deck.js';
 import { SLOTS } from '../store.js';
-import { thumbCard, ROLE_LABEL } from '../ui/cardview.js';
+import { thumbCard } from '../ui/cardview.js';
 import { showCardDetail } from '../ui/detail.js';
 import { ICON } from '../ui/icons.js';
 import { esc, toast, openSheet, confirmBox, pressable, anim } from '../ui/dom.js';
 import { sfx } from '../audio.js';
 import { clone } from '../util.js';
 
-const ORDER = { atk: 0, def: 1, sup: 2, spl: 3 };
+const TAG_ORDER = Object.fromEntries(ALL_TAGS.map((t, i) => [t, i]));
 
 function sortPool(pool) {
   return [...pool].sort((a, b) => {
     const A = cardStats(a.id, a.sup);
     const B = cardStats(b.id, b.sup);
-    return A.cost - B.cost || ORDER[A.role] - ORDER[B.role] || a.id.localeCompare(b.id) || (b.sup ? 1 : 0) - (a.sup ? 1 : 0);
+    return A.cost - B.cost || (TAG_ORDER[A.tag] ?? 9) - (TAG_ORDER[B.tag] ?? 9) || a.id.localeCompare(b.id) || (b.sup ? 1 : 0) - (a.sup ? 1 : 0);
   });
 }
 
@@ -30,16 +30,16 @@ function fmtDate(t) {
 
 export function curveHTML(cards) {
   const c = curveOf(cards);
-  const max = Math.max(4, ...c);
+  const max = Math.max(3, ...c);
   return `<div class="curve" aria-label="コストごとの枚数">${c
-    .map((n, i) => `<div class="cv"><b>${n || ''}</b><i style="height:${Math.round((n / max) * 30)}px"></i><span>${i === 6 ? '7+' : i + 1}</span></div>`)
+    .map((n, i) => `<div class="cv"><b>${n || ''}</b><i style="height:${Math.round((n / max) * 30)}px"></i><span>${i === 4 ? '5+' : i + 1}</span></div>`)
     .join('')}</div>`;
 }
 
-export function rolesHTML(cards) {
-  const r = rolesOf(cards);
-  return `<div class="roles">${['atk', 'def', 'sup', 'spl']
-    .map((k) => `<span class="rchip role-${k}"><i></i>${ROLE_LABEL[k]} <b>${r[k]}</b></span>`)
+export function tagsHTML(cards) {
+  const t = tagsOf(cards);
+  return `<div class="tags">${ALL_TAGS
+    .map((k) => `<span class="tchip${t[k] >= 2 && k !== 'event' ? ' hot' : ''}" style="--tc:${TAGS[k].color}" title="${TAGS[k].name}">${TAGS[k].emoji}<b>${t[k]}</b></span>`)
     .join('')}</div>`;
 }
 
@@ -108,7 +108,7 @@ export default function deckScreen(root, { from, mode }, app) {
     const n = cards.length;
     V('count').textContent = n;
     V('count').classList.toggle('short', n < RULES.deckSize);
-    V('graph').innerHTML = curveHTML(cards) + rolesHTML(cards) + `<div class="avg">平均コスト <b>${n ? avgCost(cards).toFixed(1) : '-'}</b></div>`;
+    V('graph').innerHTML = curveHTML(cards) + tagsHTML(cards) + `<div class="avg">平均コスト <b>${n ? avgCost(cards).toFixed(1) : '-'}</b></div>`;
     V('name').textContent = challenge ? 'チャレンジ用' : ctx.holder.name || '';
     const warn = V('warn');
     if (n < RULES.deckSize) {
@@ -247,11 +247,11 @@ export default function deckScreen(root, { from, mode }, app) {
   if (from === 'draft' && !app.s.tips.deck) {
     app.s.tips.deck = true;
     app.save();
-    openSheet(`<h2>デッキを組もう</h2>
+    openSheet(`<h2>${RULES.deckSize} 枚デッキを組もう</h2>
       <div class="howto">
-        <p>獲得したカードから <b>${RULES.deckSize} 枚</b>でデッキを作ります。いまは<b>おまかせ</b>でえらんであります。</p>
+        <p>獲得したカードから <b>${RULES.deckSize} 枚</b>でコンパクトデッキを作ります。いまは<b>おまかせ</b>でえらんであります。</p>
         <p>カードを<b>タップ</b>すると入れる／外すができます。<b>長押し</b>か ${ICON.info} で詳しい説明。</p>
-        <p>上のグラフで、コストのかたより（軽いカードが少なすぎないか）や、役割のバランスを見ましょう。</p>
+        <p>同じ<b>趣味タグ（☕/🍸/🏃/✨/💼）</b>を 3〜4 枚そろえると、対戦で「相性マッチ（+2／+4）」が発動しやすくなります！</p>
       </div>
       <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: 'デッキを組もう' });
   }

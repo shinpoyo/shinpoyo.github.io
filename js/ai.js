@@ -1,165 +1,106 @@
-// CPU の考え方
-// 出せる手をすべて試し、「そのあと自分の攻撃が終わった盤面」を点数にして一番よい手をえらぶ。
-// 相手の次の攻撃でどれだけ痛いか（threat）も点数に入れる。強さで読みの深さや迷いが変わる。
+// CPU の思考（3 デートスポット同時ターン用）
+// 自分の手札とエネルギーから、そのターンに出すカードの組み合わせ（最大 3 枚）を探索して最善手を選ぶ。
+// easy は少しゆらぎあり、normal は堅実、hard は複数枚コンボまでしっかり読む。
 
-import { RULES } from './rules.js';
-import { targetsFor, playCard, attackPhase, has } from './engine.js';
-import { clone } from './util.js';
+import { RULES, SPOT_MAP } from './rules.js';
+import { cardStats } from './cards.js';
+import { computeBoard, legalTargets, resolveTurn, cloneState } from './engine.js';
 
-export const AI_LEVELS = {
-  easy: { random: 0.3, pass: 0.1, threat: 0.25, face: 1.0, lookahead: false },
-  normal: { random: 0, pass: 0, threat: 0.6, face: 1.1, lookahead: false },
-  hard: { random: 0, pass: 0, threat: 0.85, face: 1.2, lookahead: true },
-};
+function evalBoard(st, pi) {
+  const b = computeBoard(st);
+  const myWins = b.wins[pi];
+  const opWins = b.wins[1 - pi];
+  const myTot = b.totals[pi];
+  const opTot = b.totals[1 - pi];
+  const late = st.turn >= RULES.turns ? 1.5 : st.turn >= 4 ? 1.2 : 0.85;
 
-const LANES = [...Array(RULES.lanes).keys()];
+  let sc = (myWins - opWins) * 18 * late + (myTot - opTot) * 1.4;
 
-export function legalActions(st, pi) {
-  const acts = [];
-  const hand = st.players[pi].hand;
-  for (let hi = 0; hi < hand.length; hi++) {
-    for (const t of targetsFor(st, pi, hi)) acts.push({ hi, t });
-  }
-  return acts;
-}
+  // 各スポットの接戦・過剰投資・将来の伸びを評価
+  for (let si = 0; si < RULES.spots; si++) {
+    const s = b.spots[si];
+    const diff = pi === 0 ? s.p0 - s.p1 : s.p1 - s.p0;
+    const chem = pi === 0 ? s.chem0.bonus : s.chem1.bonus;
+    sc += chem * 0.6;
+    if (diff > 0) sc += Math.min(diff, 6) * 0.55; // リードは価値があるが過剰リードは薄い
+    else if (diff < 0) sc += Math.max(diff, -8) * 0.3;
 
-/** ユニット 1 体の価値 */
-export function unitValue(u) {
-  if (!u || u.hp <= 0) return 0;
-  let v = 1 + u.atk * 1.0 + u.hp * 0.7;
-  if (has(u, 'fly')) v += u.atk * 0.5;
-  if (has(u, 'double')) v += u.atk * 0.9;
-  if (has(u, 'poison')) v += 2.5;
-  if (has(u, 'pierce')) v += 0.4;
-  if (has(u, 'sweep')) v += u.atk * 0.4;
-  if (has(u, 'drain')) v += u.atk * 0.3;
-  if (u.shield) v += 1.5;
-  if (has(u, 'armor')) v += 1.5;
-  if (has(u, 'grow')) v += 2;
-  if (has(u, 'regen')) v += 1;
-  for (const f of u.fx || []) {
-    if (f.on === 'start') v += 2;
-    if (f.on === 'death') v += 2;
-  }
-  if (u.frozen) v -= u.atk * 0.6;
-  return v;
-}
-
-/** 相手のユニット u が自分のユニット mine をなぐったあとの耐久 */
-function hpAfterHits(u, mine) {
-  let hp = mine.hp;
-  let shield = mine.shield;
-  const hits = has(u, 'double') ? 2 : 1;
-  for (let i = 0; i < hits && hp > 0; i++) {
-    if (shield) {
-      shield = false;
-      continue;
-    }
-    const d = Math.max(0, u.atk - (has(mine, 'armor') ? 1 : 0));
-    if (d > 0 && has(u, 'poison')) hp = 0;
-    else hp -= d;
-  }
-  return hp;
-}
-
-/** 盤面の点数（pi から見て） */
-export function evaluate(st, pi, cfg = AI_LEVELS.normal) {
-  if (st.winner !== null) return st.winner === pi ? 1e6 : st.winner === 'draw' ? -5e5 : -1e6;
-  const me = st.players[pi];
-  const op = st.players[1 - pi];
-  let s = me.hp * 1.0 - op.hp * cfg.face;
-  if (op.hp <= 6) s -= op.hp * 0.8;
-  if (me.hp <= 6) s += me.hp * 0.8;
-
-  for (const u of me.lanes) s += unitValue(u);
-  for (const u of op.lanes) s -= unitValue(u);
-
-  // 相手の次の攻撃
-  let toMe = 0;
-  let loss = 0;
-  for (const l of LANES) {
-    const u = op.lanes[l];
-    if (!u || u.atk <= 0 || u.frozen) continue;
-    const hits = has(u, 'double') ? 2 : 1;
-    const mine = me.lanes[l];
-    if (has(u, 'fly') || !mine) {
-      toMe += u.atk * hits;
-    } else {
-      const hp = hpAfterHits(u, mine);
-      if (hp <= 0) {
-        loss += unitValue(mine);
-        if (has(u, 'pierce')) toMe += Math.max(0, -hp);
-      } else {
-        loss += (mine.hp - hp) * 0.4;
+    // 成長・沼らせ・ルーフトップの将来価値（残りターン分）
+    const rem = Math.max(0, RULES.turns - st.turn);
+    if (rem > 0) {
+      const def = SPOT_MAP[st.spots[si].id];
+      for (const u of st.players[pi].spots[si]) {
+        if (u.kw.includes('grow')) sc += rem * 1.2;
+        if (u.kw.includes('charm')) sc += rem * 0.9;
+        if (def.rule.op === 'endGrow') sc += rem * 0.8;
       }
     }
   }
-  const lethal = toMe >= me.hp ? 40 : 0;
-  s -= cfg.threat * (toMe + lethal + loss * 0.8);
 
-  // 自分の次の攻撃（相手がふさぐかもしれないので軽め）
-  let pressure = 0;
-  for (const l of LANES) {
-    const u = me.lanes[l];
-    if (!u || u.atk <= 0) continue;
-    if (has(u, 'fly') || !op.lanes[l]) pressure += u.atk * (has(u, 'double') ? 2 : 1);
-  }
-  s += pressure * 0.25;
-
-  s += Math.min(me.hand.length, 6) * 0.6;
-  return s;
+  // 次ターンエネルギー増加・手札枚数も評価
+  sc += st.players[pi].nextBonus * 2.5 + st.players[pi].hand.length * 0.7;
+  return sc;
 }
 
-/** その盤面で自分の攻撃まで進めた点数 */
-function scoreEnd(st, pi, cfg) {
-  if (st.winner !== null) return evaluate(st, pi, cfg);
-  const c = clone(st);
-  attackPhase(c);
-  return evaluate(c, pi, cfg);
+/** 1 ターン分の合法なプレイ列の候補を作る（エネルギー内、最大 maxCards 枚） */
+function buildPlans(st, pi, maxCards = 3) {
+  const p = st.players[pi];
+  const results = [[]]; // パスも候補
+  const seen = new Set(['']);
+
+  function dfs(usedMask, energy, stagedCounts, plan) {
+    if (plan.length >= maxCards) return;
+    for (let hi = 0; hi < p.hand.length; hi++) {
+      if (usedMask & (1 << hi)) continue;
+      const card = p.hand[hi];
+      const s = cardStats(card.id, card.sup);
+      if (s.cost > energy) continue;
+      const tgts = legalTargets(st, pi, hi, stagedCounts, energy);
+      for (const t of tgts) {
+        const nextPlan = [...plan, { k: card.k, spot: t.spot }];
+        // 順序の違いによる爆発を防ぐキー
+        const sig = nextPlan.map((x) => `${x.k}@${x.spot}`).sort().join('|');
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        results.push(nextPlan);
+        if (results.length >= 64) return;
+        const nextCounts = [...stagedCounts];
+        if (s.type === 'unit' && t.spot !== null) nextCounts[t.spot]++;
+        dfs(usedMask | (1 << hi), energy - s.cost, nextCounts, nextPlan);
+        if (results.length >= 64) return;
+      }
+    }
+  }
+
+  dfs(0, p.energy, [0, 0, 0], []);
+  return results;
 }
 
 /**
- * 次の 1 手を決める。null ならターン終了
- * @param {object} st 対戦の状態（書きかえない）
- * @param {number} pi CPU の番号
- * @param {'easy'|'normal'|'hard'} level
+ * このターン CPU が出すプレイ列 [{k, spot}] を決める
+ * （相手の今ターンの隠しプレイは見ない公平な思考）
  */
-export function chooseAction(st, pi, level = 'normal', rnd = Math.random) {
-  const cfg = AI_LEVELS[level] || AI_LEVELS.normal;
-  const acts = legalActions(st, pi);
-  if (!acts.length) return null;
-  if (cfg.pass && rnd() < cfg.pass) return null;
-  if (cfg.random && rnd() < cfg.random) return acts[Math.floor(rnd() * acts.length)];
+export function planTurn(st, pi, level = 'normal', rnd = Math.random) {
+  if (st.winner !== null) return [];
+  const maxCards = level === 'easy' ? 1 : 3;
+  const plans = buildPlans(st, pi, maxCards);
+  if (plans.length <= 1) return [];
 
-  let best = null;
-  let bestScore = scoreEnd(st, pi, cfg) + 0.05;
-  for (const a of acts) {
-    const c = clone(st);
-    playCard(c, pi, a.hi, a.t);
-    let sc = scoreEnd(c, pi, cfg);
-    if (cfg.lookahead && c.winner === null) {
-      for (const b of legalActions(c, pi)) {
-        const c2 = clone(c);
-        playCard(c2, pi, b.hi, b.t);
-        sc = Math.max(sc, scoreEnd(c2, pi, cfg) - 0.01);
-      }
-    }
-    if (sc > bestScore) {
-      bestScore = sc;
-      best = a;
-    }
+  const scored = [];
+  for (const plan of plans) {
+    const sim = cloneState(st);
+    const both = pi === 0 ? [plan, []] : [[], plan];
+    resolveTurn(sim, both);
+    let score = evalBoard(sim, pi);
+    // エネルギーをまったく使わないのは基本損なのでペナルティ
+    if (!plan.length && st.players[pi].energy >= 1) score -= 3;
+    if (level === 'easy') score += (rnd() - 0.5) * 14;
+    else if (level === 'normal') score += (rnd() - 0.5) * 2.5;
+    else score += (rnd() - 0.5) * 0.4;
+    scored.push({ plan, score });
   }
-  return best;
-}
 
-/** CPU のターンの手をすべて決めて打つ（シミュレーション用。画面は 1 手ずつ chooseAction を使う） */
-export function playTurn(st, pi, level, rnd = Math.random) {
-  const events = [];
-  for (let guard = 0; guard < 20; guard++) {
-    const a = chooseAction(st, pi, level, rnd);
-    if (!a) break;
-    events.push(...playCard(st, pi, a.hi, a.t));
-    if (st.winner !== null) break;
-  }
-  return events;
+  scored.sort((a, b) => b.score - a.score);
+  if (level === 'easy' && scored.length > 2 && rnd() < 0.45) return scored[Math.min(scored.length - 1, 1 + Math.floor(rnd() * 3))].plan;
+  return scored[0].plan;
 }

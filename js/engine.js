@@ -1,18 +1,21 @@
-// 対戦のルール（DOM に触らない。画面は返ってくるイベントを見てアニメーションする）
+// デートスポット対決エンジン（DOM に触らない純粋ロジック）
 //
-// 流れ：beginTurn（ターン開始時の効果・エネルギー・ドロー）→ playCard を好きなだけ
-//       → endTurn（自分のユニットが左のレーンから順に攻撃 → 相手のターンへ）
-//
-// ユニットは出したターンから攻撃する。正面に敵ユニットがいればそれを、いなければ相手を攻撃する。
-// 攻撃は「攻撃する側だけ」がダメージを与える（反撃はない）。
+// 流れ：
+//   createBattle() → 3 つのデートスポットを選び、両者に初期手札 3 枚を配る
+//   beginTurn(st)  → ターン 1〜5 開始。エネルギー = ターン数 + ボーナス、1 枚ドロー
+//   resolveTurn(st, [plans0, plans1])
+//     → リードしている側が先行で公開（同点は交互）
+//     → 各カードの効果・スポット初登場効果を発動
+//     → ターン終了効果（ルーフトップ・垢抜け・沼らせ）
+//     → 5 ターン終了時に制圧スポット数（同点なら合計魅力）で勝敗確定
 
-import { RULES } from './rules.js';
-import { cardStats } from './cards.js';
-import { shuffle } from './util.js';
+import { RULES, SPOTS, SPOT_MAP } from './rules.js';
+import { CARD_MAP, cardStats } from './cards.js';
+import { shuffle, clone } from './util.js';
 
-const LANES = [...Array(RULES.lanes).keys()];
+const SPOT_IDX = [0, 1, 2];
 
-export const has = (u, kw) => !!u && u.kw.includes(kw);
+export const hasKw = (u, kw) => !!u && u.kw.includes(kw);
 
 function emit(st, e) {
   st.ev.push(e);
@@ -24,463 +27,544 @@ function flush(st) {
   return e;
 }
 
-export const unitRef = (u) => ({ kind: 'unit', uid: u.uid, p: u.owner, lane: u.lane });
-
-export function snap(u) {
+/** ユニット 1 体のスナップショット（画面表示用） */
+export function snapUnit(u) {
   return {
-    uid: u.uid, k: u.k, id: u.id, sup: u.sup, owner: u.owner, lane: u.lane, name: u.name, cost: u.cost,
-    atk: u.atk, hp: u.hp, maxHp: u.maxHp, kw: [...u.kw], shield: u.shield, frozen: u.frozen, token: !!u.token,
+    uid: u.uid,
+    k: u.k,
+    id: u.id,
+    sup: !!u.sup,
+    owner: u.owner,
+    spot: u.spot,
+    name: u.name,
+    tag: u.tag,
+    cost: u.cost,
+    base: u.base,
+    perm: u.perm,
+    power: u.power,
+    kw: [...u.kw],
+    token: !!u.token,
   };
 }
 
-function alive(st, u) {
-  return !!u && u.hp > 0 && st.players[u.owner].lanes[u.lane] === u;
+/**
+ * 盤面全体の魅力（常時スキル・スポット効果・相性マッチ）を純粋に再計算する
+ */
+export function computeBoard(st) {
+  const spots = st.spots.map((sp, si) => {
+    const def = SPOT_MAP[sp.id];
+    const sideUnits = [0, 1].map((pi) => st.players[pi].spots[si]);
+    const sums = [0, 0];
+    const chems = [{ bonus: 0, tags: [] }, { bonus: 0, tags: [] }];
+
+    for (const pi of [0, 1]) {
+      const allies = sideUnits[pi];
+      const enemies = sideUnits[1 - pi];
+      const allMyUnits = st.players[pi].spots.flat();
+
+      // ユニットごとの現在魅力を計算
+      allies.forEach((u, idx) => {
+        let bonus = 0;
+
+        // 自身の常時スキル
+        for (const f of u.fx) {
+          if (f.on !== 'ongoing') continue;
+          if (f.op === 'soloBonus' && allies.length === 1) bonus += f.n;
+          else if (f.op === 'duoBonus' && allies.some((o) => o !== u && o.tag === u.tag)) bonus += f.n;
+          else if (f.op === 'crowdBonus') bonus += Math.max(0, allies.length - 1) * f.n;
+          else if (f.op === 'rivalBonus') bonus += enemies.length * f.n;
+        }
+
+        // 他味方の常時オーラ（同スポット／同タグ全体）
+        for (const o of allies) {
+          if (o === u) continue;
+          for (const f of o.fx) {
+            if (f.on === 'ongoing' && f.op === 'auraSpot') bonus += f.n;
+          }
+        }
+        for (const o of allMyUnits) {
+          if (o === u) continue;
+          for (const f of o.fx) {
+            if (f.on === 'ongoing' && f.op === 'auraTag' && o.tag === u.tag) bonus += f.n;
+          }
+        }
+
+        // デートスポット効果
+        const r = def.rule;
+        if (r.op === 'tagBonus' && u.tag === r.tag) bonus += r.n;
+        else if (r.op === 'costHigh' && u.cost >= r.min) bonus += r.n;
+        else if (r.op === 'costLow' && u.cost <= r.max) bonus += r.n;
+        else if (r.op === 'firstBonus' && idx === 0) bonus += r.n;
+        else if (r.op === 'fullBonus' && allies.length >= RULES.slotsPerSpot) bonus += r.n;
+
+        u.power = Math.max(0, u.base + u.perm + bonus);
+        sums[pi] += u.power;
+      });
+
+      // 相性マッチ（同スポットに同趣味タグ 2 人以上でボーナス）
+      const counts = {};
+      for (const u of allies) counts[u.tag] = (counts[u.tag] || 0) + 1;
+      let chemBonus = 0;
+      const chemTags = [];
+      for (const [tag, cnt] of Object.entries(counts)) {
+        if (cnt >= 2) {
+          const b = RULES.pairBonus[Math.min(3, cnt)] * (def.rule.op === 'doublePair' ? 2 : 1);
+          chemBonus += b;
+          chemTags.push({ tag, cnt, bonus: b });
+        }
+      }
+      chems[pi] = { bonus: chemBonus, tags: chemTags };
+      sums[pi] += chemBonus;
+    }
+
+    const winner = sums[0] > sums[1] ? 0 : sums[1] > sums[0] ? 1 : -1;
+    return { id: sp.id, p0: sums[0], p1: sums[1], chem0: chems[0], chem1: chems[1], winner };
+  });
+
+  const wins = [0, 0];
+  const totals = [0, 0];
+  for (const s of spots) {
+    if (s.winner === 0) wins[0]++;
+    else if (s.winner === 1) wins[1]++;
+    totals[0] += s.p0;
+    totals[1] += s.p1;
+  }
+  const leader = wins[0] > wins[1] ? 0
+    : wins[1] > wins[0] ? 1
+      : totals[0] > totals[1] ? 0
+        : totals[1] > totals[0] ? 1
+          : -1;
+
+  return { spots, wins, totals, leader };
 }
 
 /**
  * 対戦を作る
  * @param {object} o
  * @param {Array<Array<{id,sup,k}>>} o.decks [自分, 相手]
- * @param {number} [o.first] 先攻（0 か 1）
- * @param {number[]} [o.hp]
+ * @param {string[]} [o.spots] テスト用にスポット ID を固定したいとき（3 つ）
+ * @param {number} [o.first] 同点時の初期先行（0 か 1）
  * @param {Function} [o.rnd]
  */
-export function createBattle({ decks, first = 0, hp = [RULES.heroHp, RULES.heroHp], rnd = Math.random }) {
+export function createBattle({ decks, spots = null, first = 0, rnd = Math.random }) {
+  let chosen;
+  if (spots && spots.length === RULES.spots) {
+    chosen = spots.map((id) => ({ id, firstDrawUsed: false }));
+  } else {
+    const pool = [...SPOTS];
+    shuffle(pool, rnd);
+    chosen = pool.slice(0, RULES.spots).map((s) => ({ id: s.id, firstDrawUsed: false }));
+  }
+
   const st = {
     turn: 0,
-    active: first,
     first,
     winner: null,
     uid: 1,
+    spots: chosen,
     players: [],
     ev: [],
-    stats: [0, 1].map(() => ({ dealt: 0, healed: 0, played: 0, kills: 0, byCard: {} })),
+    stats: [0, 1].map(() => ({ played: 0, events: 0, chemPeak: 0 })),
   };
+
   for (let i = 0; i < 2; i++) {
     const deck = decks[i].map((c, j) => ({ id: c.id, sup: !!c.sup, k: c.k ?? `${i}-${j}` }));
     shuffle(deck, rnd);
     st.players.push({
-      hp: hp[i], maxHp: hp[i], energy: 0, maxEnergy: 0,
-      deck, hand: [], grave: [], lanes: LANES.map(() => null), fatigue: 0, turns: 0,
+      energy: 0,
+      maxEnergy: 0,
+      nextBonus: 0,
+      deck,
+      hand: [],
+      spots: SPOT_IDX.map(() => []),
     });
   }
+
   for (let i = 0; i < 2; i++) {
-    const n = i === first ? RULES.startHand[0] : RULES.startHand[1];
-    for (let j = 0; j < n; j++) drawCard(st, i);
+    for (let j = 0; j < RULES.startHand; j++) drawCard(st, i);
   }
   st.ev = [];
   return st;
 }
 
-// ---------------------------------------------------------------- 基本の処理
-
 function drawCard(st, pi) {
   const p = st.players[pi];
-  if (!p.deck.length) {
-    p.fatigue++;
-    emit(st, { t: 'fatigue', p: pi, n: p.fatigue });
-    damageHero(st, pi, p.fatigue, null);
-    return null;
-  }
+  if (!p.deck.length) return null;
+  if (p.hand.length >= RULES.handMax) return null;
   const c = p.deck.pop();
-  if (p.hand.length >= RULES.handMax) {
-    p.grave.push(c);
-    emit(st, { t: 'burn', p: pi, card: c });
-    return null;
-  }
   p.hand.push(c);
-  emit(st, { t: 'draw', p: pi, card: c, hand: p.hand.length, deck: p.deck.length });
+  emit(st, { t: 'draw', p: pi, card: { ...c }, hand: p.hand.length, deck: p.deck.length });
   return c;
 }
 
-function credit(st, src, d) {
-  if (!src || d <= 0) return;
-  const s = st.stats[src.owner];
-  s.dealt += d;
-  s.byCard[src.k] = (s.byCard[src.k] || 0) + d;
+/** ターン開始（エネルギー設定＋1 枚ドロー） */
+export function beginTurn(st) {
+  if (st.winner !== null) return [];
+  st.turn++;
+  emit(st, { t: 'turn', turn: st.turn, maxTurns: RULES.turns });
+  for (const pi of [0, 1]) {
+    const p = st.players[pi];
+    const base = Math.min(RULES.energyCap, st.turn);
+    p.maxEnergy = base + p.nextBonus;
+    p.energy = p.maxEnergy;
+    p.nextBonus = 0;
+    emit(st, { t: 'energy', p: pi, energy: p.energy, max: p.maxEnergy });
+    drawCard(st, pi);
+  }
+  emit(st, { t: 'scores', board: computeBoard(st) });
+  return flush(st);
 }
 
-/** ユニットにダメージ。実際に入ったダメージを返す */
-function damageUnit(st, u, n, src) {
-  if (n <= 0 || u.hp <= 0) return 0;
-  if (u.shield) {
-    u.shield = false;
-    emit(st, { t: 'shield', to: unitRef(u) });
-    return 0;
-  }
-  let d = n;
-  if (has(u, 'armor')) d = Math.max(0, d - 1);
-  if (d <= 0) {
-    emit(st, { t: 'block', to: unitRef(u) });
-    return 0;
-  }
-  u.hp -= d;
-  emit(st, { t: 'damage', to: unitRef(u), n: d, hp: u.hp });
-  credit(st, src, d);
-  if (src && src.kw && has(src, 'poison') && u.hp > 0) {
-    u.hp = 0;
-    emit(st, { t: 'poison', to: unitRef(u) });
-  }
-  return d;
-}
-
-function damageHero(st, pi, n, src) {
-  if (n <= 0 || st.winner !== null) return 0;
+/**
+ * 今の状態で、カード（手札インデックス hi）を出せるスポットのリストを返す
+ * stagedCounts: [s0, s1, s2] このターンにすでに予約したユニット数
+ */
+export function legalTargets(st, pi, hi, stagedCounts = [0, 0, 0], energyLeft = null) {
+  if (st.winner !== null) return [];
   const p = st.players[pi];
-  p.hp -= n;
-  emit(st, { t: 'damage', to: { kind: 'hero', p: pi }, n, hp: p.hp });
-  credit(st, src, n);
-  checkWin(st);
-  return n;
-}
-
-function healHero(st, pi, n) {
-  const p = st.players[pi];
-  const before = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + n);
-  const d = p.hp - before;
-  if (d > 0) {
-    st.stats[pi].healed += d;
-    emit(st, { t: 'heal', to: { kind: 'hero', p: pi }, n: d, hp: p.hp });
+  const card = p.hand[hi];
+  if (!card) return [];
+  const s = cardStats(card.id, card.sup);
+  const avail = energyLeft === null ? p.energy : energyLeft;
+  if (s.cost > avail) return [];
+  if (s.type === 'unit') {
+    const out = [];
+    for (const si of SPOT_IDX) {
+      if (p.spots[si].length + (stagedCounts[si] || 0) < RULES.slotsPerSpot) {
+        out.push({ kind: 'spot', spot: si });
+      }
+    }
+    return out;
   }
-  return d;
+  if (s.target === 'spot') {
+    return SPOT_IDX.map((si) => ({ kind: 'spot', spot: si }));
+  }
+  return [{ kind: 'global', spot: null }];
 }
 
-function buffUnit(st, u, a = 0, h = 0) {
-  u.atk += a;
-  u.hp += h;
-  u.maxHp += h;
-  emit(st, { t: 'buff', to: unitRef(u), a, h, atk: u.atk, hp: u.hp, maxHp: u.maxHp });
-}
-
-function freezeUnit(st, u) {
-  u.frozen = true;
-  emit(st, { t: 'freeze', to: unitRef(u) });
-}
-
-function destroyUnit(st, u) {
-  u.hp = 0;
-  emit(st, { t: 'destroy', to: unitRef(u) });
-}
-
-function makeUnit(st, pi, card, s, lane) {
+function makeUnit(st, pi, spot, card, token = false) {
+  const s = cardStats(card.id, card.sup);
   return {
-    uid: st.uid++, k: card.k, id: card.id, sup: !!card.sup, owner: pi, lane, name: s.name, cost: s.cost,
-    atk: s.atk, hp: s.hp, maxHp: s.hp, kw: [...s.kw], shield: s.kw.includes('barrier'), frozen: false,
-    fx: s.fx, token: !!card.token,
+    uid: st.uid++,
+    k: card.k || `tok-${st.uid}`,
+    id: s.id,
+    sup: !!card.sup,
+    owner: pi,
+    spot,
+    name: s.name,
+    tag: s.tag,
+    cost: s.cost,
+    base: s.power,
+    perm: 0,
+    power: s.power,
+    kw: [...s.kw],
+    fx: s.fx.map((f) => ({ ...f })),
+    token,
   };
 }
 
-function summonToken(st, pi, id, lane) {
-  const s = cardStats(id);
-  const u = makeUnit(st, pi, { id, sup: false, k: `tok-${st.uid}`, token: true }, s, lane);
-  st.players[pi].lanes[lane] = u;
-  emit(st, { t: 'summon', p: pi, lane, unit: snap(u), token: true });
+function summonUnit(st, pi, spot, card, token = false) {
+  const list = st.players[pi].spots[spot];
+  if (list.length >= RULES.slotsPerSpot) return null;
+  const u = makeUnit(st, pi, spot, card, token);
+  list.push(u);
+  computeBoard(st);
+  emit(st, { t: 'summon', p: pi, spot, unit: snapUnit(u), token });
+
+  // 初デート待ち合わせ：最初の 1 回だけドロー
+  const spState = st.spots[spot];
+  const spDef = SPOT_MAP[spState.id];
+  if (spDef.rule.op === 'firstDraw' && !spState.firstDrawUsed) {
+    spState.firstDrawUsed = true;
+    emit(st, { t: 'spotTrigger', p: pi, spot, label: `${spDef.name}：+1ドロー` });
+    drawCard(st, pi);
+  }
   return u;
 }
 
-function checkWin(st) {
-  if (st.winner !== null) return;
-  const [a, b] = st.players;
-  if (a.hp <= 0 && b.hp <= 0) st.winner = 'draw';
-  else if (a.hp <= 0) st.winner = 1;
-  else if (b.hp <= 0) st.winner = 0;
-  if (st.winner !== null) emit(st, { t: 'end', winner: st.winner });
+function strongestEnemy(st, pi, spot) {
+  computeBoard(st);
+  const enemies = st.players[1 - pi].spots[spot];
+  if (!enemies.length) return null;
+  // ガード持ち以外を優先せず、単純に最高魅力（同値は先頭）を選ぶ。ガード持ちならガードで防ぐ
+  return enemies.reduce((best, u) => (u.power > best.power ? u : best), enemies[0]);
 }
 
-/** 耐久 0 以下のユニットを場から取りのぞき、「倒れたとき」の効果を出す */
-function resolveDeaths(st) {
-  for (let guard = 0; guard < 30; guard++) {
-    const dead = [];
-    for (let pi = 0; pi < 2; pi++) {
-      for (const u of st.players[pi].lanes) if (u && u.hp <= 0) dead.push(u);
-    }
-    if (!dead.length) return;
-    for (const u of dead) {
-      const p = st.players[u.owner];
-      if (p.lanes[u.lane] !== u) continue;
-      p.lanes[u.lane] = null;
-      st.stats[1 - u.owner].kills++;
-      emit(st, { t: 'death', to: unitRef(u), id: u.id });
-      let toGrave = !u.token;
-      for (const f of u.fx) {
-        if (f.on !== 'death') continue;
-        if (f.op === 'returnHand') {
-          if (p.hand.length < RULES.handMax) {
-            const card = { id: u.id, sup: u.sup, k: u.k };
-            p.hand.push(card);
-            toGrave = false;
-            emit(st, { t: 'return', p: u.owner, card, hand: p.hand.length });
-          }
-        } else {
-          runFx(st, f, { pi: u.owner, src: u });
-        }
-      }
-      if (toGrave) p.grave.push({ id: u.id, sup: u.sup, k: u.k });
-    }
-    if (st.winner !== null) return;
+function applyDebuff(st, u, n) {
+  if (!u || n <= 0) return false;
+  if (hasKw(u, 'guard')) {
+    emit(st, { t: 'guardBlock', p: u.owner, spot: u.spot, uid: u.uid });
+    return false;
   }
+  u.perm -= n;
+  computeBoard(st);
+  emit(st, { t: 'debuff', p: u.owner, spot: u.spot, uid: u.uid, n, power: u.power });
+  return true;
 }
 
-// ---------------------------------------------------------------- 効果
+function applyBuff(st, u, n) {
+  if (!u || n <= 0) return;
+  u.perm += n;
+  computeBoard(st);
+  emit(st, { t: 'buff', p: u.owner, spot: u.spot, uid: u.uid, n, power: u.power });
+}
 
-function runFx(st, f, ctx) {
-  const { pi, src } = ctx;
+function applyFx(st, pi, spot, fxList, srcUnit = null) {
   const me = st.players[pi];
   const op = st.players[1 - pi];
-  const tgt = ctx.target && alive(st, ctx.target) ? ctx.target : null;
-  switch (f.op) {
-    case 'dmgFront': {
-      const t = op.lanes[src.lane];
-      if (t) damageUnit(st, t, f.n, null);
-      break;
-    }
-    case 'dmgEnemyUnits':
-      for (const t of [...op.lanes]) if (t) damageUnit(st, t, f.n, null);
-      break;
-    case 'dmgHero':
-      damageHero(st, 1 - pi, f.n, src || null);
-      break;
-    case 'healHero':
-      healHero(st, pi, f.n);
-      break;
-    case 'draw':
-      for (let i = 0; i < f.n; i++) drawCard(st, pi);
-      break;
-    case 'buffAdj':
-      for (const l of [src.lane - 1, src.lane + 1]) {
-        const t = me.lanes[l];
-        if (t) buffUnit(st, t, f.a, f.h);
+
+  for (const f of fxList) {
+    switch (f.op) {
+      case 'buffSpotAllies': {
+        if (spot === null || spot === undefined) break;
+        const targets = me.spots[spot].filter((u) => u !== srcUnit);
+        for (const u of targets) applyBuff(st, u, f.n);
+        break;
       }
-      break;
-    case 'summonAdj':
-      for (const l of [src.lane - 1, src.lane + 1]) {
-        if (l >= 0 && l < RULES.lanes && !me.lanes[l]) {
-          summonToken(st, pi, f.token, l);
+      case 'buffOtherSpots': {
+        for (const si of SPOT_IDX) {
+          if (si === spot) continue;
+          for (const u of me.spots[si]) applyBuff(st, u, f.n);
+        }
+        break;
+      }
+      case 'buffAllAllies': {
+        for (const si of SPOT_IDX) {
+          for (const u of me.spots[si]) {
+            if (u === srcUnit) continue;
+            applyBuff(st, u, f.n);
+          }
+        }
+        break;
+      }
+      case 'buffTagAll': {
+        const tag = srcUnit?.tag;
+        if (!tag) break;
+        for (const si of SPOT_IDX) {
+          for (const u of me.spots[si]) {
+            if (u !== srcUnit && u.tag === tag) applyBuff(st, u, f.n);
+          }
+        }
+        break;
+      }
+      case 'debuffSpotEnemies': {
+        if (spot === null || spot === undefined) break;
+        for (const u of [...op.spots[spot]]) applyDebuff(st, u, f.n);
+        break;
+      }
+      case 'debuffAllEnemies': {
+        for (const si of SPOT_IDX) {
+          for (const u of [...op.spots[si]]) applyDebuff(st, u, f.n);
+        }
+        break;
+      }
+      case 'debuffStrongest': {
+        if (spot === null || spot === undefined) break;
+        const t = strongestEnemy(st, pi, spot);
+        if (t) applyDebuff(st, t, f.n);
+        break;
+      }
+      case 'destroyStrongest': {
+        if (spot === null || spot === undefined) break;
+        const t = strongestEnemy(st, pi, spot);
+        if (!t) break;
+        if (hasKw(t, 'guard')) {
+          emit(st, { t: 'guardBlock', p: t.owner, spot: t.spot, uid: t.uid });
           break;
         }
+        const arr = op.spots[spot];
+        const idx = arr.indexOf(t);
+        if (idx >= 0) arr.splice(idx, 1);
+        computeBoard(st);
+        emit(st, { t: 'destroy', p: t.owner, spot, uid: t.uid, name: t.name });
+        break;
       }
-      break;
-    case 'summonEmpty':
-      for (const l of LANES) if (!me.lanes[l]) summonToken(st, pi, f.token, l);
-      break;
-    case 'freezeFront': {
-      const t = op.lanes[src.lane];
-      if (t) freezeUnit(st, t);
-      break;
-    }
-    case 'destroyFront': {
-      const t = op.lanes[src.lane];
-      if (t) destroyUnit(st, t);
-      break;
-    }
-    case 'dmgTarget':
-      if (tgt) damageUnit(st, tgt, f.n, null);
-      break;
-    case 'freezeTarget':
-      if (tgt) freezeUnit(st, tgt);
-      break;
-    case 'destroyTarget':
-      if (tgt) destroyUnit(st, tgt);
-      break;
-    case 'buffTarget':
-      if (tgt) buffUnit(st, tgt, f.a, f.h);
-      break;
-    case 'giveKw':
-      if (tgt) {
-        if (!tgt.kw.includes(f.kw)) tgt.kw.push(f.kw);
-        if (f.kw === 'barrier') tgt.shield = true;
-        emit(st, { t: 'kw', to: unitRef(tgt), kw: f.kw });
+      case 'moveEnemy': {
+        if (spot === null || spot === undefined) break;
+        const t = strongestEnemy(st, pi, spot);
+        if (!t) break;
+        if (hasKw(t, 'guard')) {
+          emit(st, { t: 'guardBlock', p: t.owner, spot: t.spot, uid: t.uid });
+          break;
+        }
+        const others = SPOT_IDX.filter((si) => si !== spot && op.spots[si].length < RULES.slotsPerSpot);
+        if (!others.length) break;
+        // 相手の現在スコアが低いスポットへ飛ばす
+        const b = computeBoard(st);
+        others.sort((a, c) => (pi === 0 ? b.spots[a].p1 - b.spots[c].p1 : b.spots[a].p0 - b.spots[c].p0));
+        const dest = others[0];
+        const fromArr = op.spots[spot];
+        const idx = fromArr.indexOf(t);
+        if (idx >= 0) fromArr.splice(idx, 1);
+        t.spot = dest;
+        op.spots[dest].push(t);
+        computeBoard(st);
+        emit(st, { t: 'move', p: t.owner, from: spot, to: dest, uid: t.uid, unit: snapUnit(t) });
+        break;
       }
-      break;
-    default:
-      throw new Error(`unknown effect: ${f.op}`);
+      case 'summonHere': {
+        if (spot === null || spot === undefined) break;
+        summonUnit(st, pi, spot, { id: f.token, sup: false, k: `tok-${st.uid}` }, true);
+        break;
+      }
+      case 'summonOther': {
+        const others = SPOT_IDX.filter((si) => si !== spot && me.spots[si].length < RULES.slotsPerSpot);
+        if (!others.length) break;
+        // 自分の現在スコアが低いスポットへ呼ぶ
+        const b = computeBoard(st);
+        others.sort((a, c) => (pi === 0 ? b.spots[a].p0 - b.spots[c].p0 : b.spots[a].p1 - b.spots[c].p1));
+        summonUnit(st, pi, others[0], { id: f.token, sup: false, k: `tok-${st.uid}` }, true);
+        break;
+      }
+      case 'summonAll': {
+        for (const si of SPOT_IDX) {
+          if (me.spots[si].length < RULES.slotsPerSpot) {
+            summonUnit(st, pi, si, { id: f.token, sup: false, k: `tok-${st.uid}` }, true);
+          }
+        }
+        break;
+      }
+      case 'draw': {
+        for (let i = 0; i < (f.n || 1); i++) drawCard(st, pi);
+        break;
+      }
+      case 'nextEnergy': {
+        me.nextBonus += f.n || 1;
+        emit(st, { t: 'nextEnergy', p: pi, n: f.n || 1 });
+        break;
+      }
+      case 'giveGuard': {
+        if (spot === null || spot === undefined) break;
+        for (const u of me.spots[spot]) {
+          if (!u.kw.includes('guard')) {
+            u.kw.push('guard');
+            emit(st, { t: 'kw', p: pi, spot, uid: u.uid, kw: 'guard' });
+          }
+        }
+        break;
+      }
+      default:
+        break;
+    }
   }
 }
 
-// ---------------------------------------------------------------- ターン
-
-/** 手番のプレイヤーのターンをはじめる */
-export function beginTurn(st) {
-  if (st.winner !== null) return flush(st);
-  const pi = st.active;
+function executePlay(st, pi, play) {
   const p = st.players[pi];
-  st.turn++;
-  p.turns++;
-  emit(st, { t: 'turn', p: pi, turn: st.turn, n: p.turns });
-  for (const l of LANES) {
-    const u = p.lanes[l];
-    if (!u) continue;
-    if (has(u, 'grow')) buffUnit(st, u, 1, 1);
-    if (has(u, 'regen') && u.hp < u.maxHp) {
-      const n = u.maxHp - u.hp;
-      u.hp = u.maxHp;
-      emit(st, { t: 'heal', to: unitRef(u), n, hp: u.hp });
-    }
-    for (const f of u.fx) {
-      if (f.on === 'start' && alive(st, u)) {
-        emit(st, { t: 'trigger', to: unitRef(u), on: 'start' });
-        runFx(st, f, { pi, src: u });
-      }
-    }
-    resolveDeaths(st);
-    if (st.winner !== null) return flush(st);
+  const hi = p.hand.findIndex((c) => c.k === play.k);
+  if (hi < 0) return false;
+  const card = p.hand[hi];
+  const s = cardStats(card.id, card.sup);
+  if (s.cost > p.energy) return false;
+  if (s.type === 'unit') {
+    if (play.spot === null || play.spot === undefined) return false;
+    if (p.spots[play.spot].length >= RULES.slotsPerSpot) return false;
   }
-  p.maxEnergy = Math.min(RULES.energyCap, p.maxEnergy + 1);
-  p.energy = p.maxEnergy;
-  emit(st, { t: 'energy', p: pi, energy: p.energy, max: p.maxEnergy });
-  if (!(pi === st.first && p.turns === 1)) drawCard(st, pi);
-  return flush(st);
-}
 
-/** その手札で選べる対象（出せないときは空） */
-export function targetsFor(st, pi, hi) {
-  if (st.winner !== null) return [];
-  const p = st.players[pi];
-  const c = p.hand[hi];
-  if (!c) return [];
-  const s = cardStats(c.id, c.sup);
-  if (s.cost > p.energy) return [];
-  if (s.type === 'unit') return LANES.map((lane) => ({ kind: 'lane', lane }));
-  if (s.target === 'enemy') {
-    return LANES.filter((l) => st.players[1 - pi].lanes[l]).map((lane) => ({ kind: 'enemy', lane }));
-  }
-  if (s.target === 'ally') {
-    return LANES.filter((l) => p.lanes[l]).map((lane) => ({ kind: 'ally', lane }));
-  }
-  return [{ kind: 'none' }];
-}
-
-const sameTarget = (a, b) => a.kind === b.kind && (a.lane ?? -1) === (b.lane ?? -1);
-
-/** カードを使う */
-export function playCard(st, pi, hi, target) {
-  if (st.winner !== null) return flush(st);
-  if (pi !== st.active) throw new Error('not your turn');
-  const p = st.players[pi];
-  const c = p.hand[hi];
-  if (!c) throw new Error('no card');
-  if (!targetsFor(st, pi, hi).some((t) => sameTarget(t, target))) throw new Error('illegal target');
-  const s = cardStats(c.id, c.sup);
-  p.energy -= s.cost;
   p.hand.splice(hi, 1);
+  p.energy -= s.cost;
   st.stats[pi].played++;
-  emit(st, { t: 'play', p: pi, card: c, target, cost: s.cost, energy: p.energy });
+  if (s.type === 'spell') st.stats[pi].events++;
+
+  emit(st, { t: 'play', p: pi, card: { ...card }, spot: play.spot ?? null, energy: p.energy });
 
   if (s.type === 'unit') {
-    const l = target.lane;
-    const old = p.lanes[l];
-    if (old) {
-      p.lanes[l] = null;
-      if (!old.token) p.grave.push({ id: old.id, sup: old.sup, k: old.k });
-      emit(st, { t: 'leave', to: unitRef(old) });
-    }
-    const u = makeUnit(st, pi, c, s, l);
-    p.lanes[l] = u;
-    emit(st, { t: 'summon', p: pi, lane: l, unit: snap(u) });
-    for (const f of u.fx) {
-      if (f.on !== 'play') continue;
-      emit(st, { t: 'trigger', to: unitRef(u), on: 'play' });
-      runFx(st, f, { pi, src: u });
-      resolveDeaths(st);
-      if (st.winner !== null) break;
+    const u = summonUnit(st, pi, play.spot, card, false);
+    if (u) {
+      const onPlay = u.fx.filter((f) => f.on === 'play');
+      if (onPlay.length) applyFx(st, pi, play.spot, onPlay, u);
     }
   } else {
-    p.grave.push(c);
-    const side = target.kind === 'enemy' ? 1 - pi : pi;
-    const t = target.kind === 'enemy' || target.kind === 'ally' ? st.players[side].lanes[target.lane] : null;
-    for (const f of s.fx) {
-      runFx(st, f, { pi, src: null, target: t });
-      resolveDeaths(st);
-      if (st.winner !== null) break;
+    applyFx(st, pi, play.spot ?? null, s.fx, null);
+  }
+  emit(st, { t: 'scores', board: computeBoard(st) });
+  return true;
+}
+
+/**
+ * 1 ターン分の両者の行動を同時公開で解決する
+ * @param {object} st
+ * @param {Array<Array<{k:string, spot:number|null}>>} plans [自分, 相手]
+ */
+export function resolveTurn(st, plans = [[], []]) {
+  if (st.winner !== null) return [];
+
+  // 公開順（リード側が先行、同点ならターン交互）
+  const pre = computeBoard(st);
+  const prio = pre.leader !== -1 ? pre.leader : (st.turn % 2 === 1 ? st.first : 1 - st.first);
+  const order = [prio, 1 - prio];
+
+  for (const pi of order) {
+    for (const play of plans[pi] || []) {
+      executePlay(st, pi, play);
     }
+  }
+
+  // ターン終了時効果
+  // 1. スポット効果（ルーフトップ）
+  for (const si of SPOT_IDX) {
+    const def = SPOT_MAP[st.spots[si].id];
+    if (def.rule.op === 'endGrow') {
+      for (const pi of order) {
+        for (const u of st.players[pi].spots[si]) {
+          applyBuff(st, u, def.rule.n);
+        }
+      }
+    }
+  }
+
+  // 2. メンバーの終了時キーワード（垢抜け・沼らせ）
+  for (const pi of order) {
+    for (const si of SPOT_IDX) {
+      for (const u of [...st.players[pi].spots[si]]) {
+        if (hasKw(u, 'grow')) applyBuff(st, u, 1);
+        if (hasKw(u, 'charm')) {
+          const t = strongestEnemy(st, pi, si);
+          if (t) applyDebuff(st, t, 1);
+        }
+      }
+    }
+  }
+
+  const board = computeBoard(st);
+  for (const pi of [0, 1]) {
+    const chemTotal = board.spots.reduce((acc, s) => acc + (pi === 0 ? s.chem0.bonus : s.chem1.bonus), 0);
+    st.stats[pi].chemPeak = Math.max(st.stats[pi].chemPeak, chemTotal);
+  }
+  emit(st, { t: 'scores', board });
+
+  // 最終ターン終了なら勝敗決定
+  if (st.turn >= RULES.turns) {
+    st.winner = board.leader === -1 ? 'draw' : board.leader;
+    emit(st, { t: 'end', winner: st.winner, board });
   }
   return flush(st);
 }
 
-function strike(st, u, n) {
-  const pi = u.owner;
-  const ei = 1 - pi;
-  const ep = st.players[ei];
-  const front = ep.lanes[u.lane];
-  if (front && !has(u, 'fly')) {
-    emit(st, { t: 'attack', from: unitRef(u), to: unitRef(front), n });
-    const before = front.hp;
-    const d = damageUnit(st, front, u.atk, u);
-    if (has(u, 'drain')) healHero(st, pi, Math.min(d, before));
-    if (has(u, 'pierce') && front.hp <= 0 && d > before) damageHero(st, ei, d - before, u);
-  } else {
-    emit(st, { t: 'attack', from: unitRef(u), to: { kind: 'hero', p: ei }, n });
-    const d = damageHero(st, ei, u.atk, u);
-    if (has(u, 'drain')) healHero(st, pi, d);
-  }
-  if (has(u, 'sweep') && st.winner === null) {
-    for (const l of [u.lane - 1, u.lane + 1]) {
-      const t = ep.lanes[l];
-      if (!t) continue;
-      const before = t.hp;
-      const d = damageUnit(st, t, u.atk, u);
-      if (has(u, 'drain')) healHero(st, pi, Math.min(d, before));
-    }
-  }
-  resolveDeaths(st);
-}
-
-/** 手番のプレイヤーのユニットが左から順に攻撃する（ターンは渡さない） */
-export function attackPhase(st) {
-  if (st.winner !== null) return flush(st);
-  const pi = st.active;
-  const p = st.players[pi];
-  emit(st, { t: 'attackPhase', p: pi });
-  for (const l of LANES) {
-    const u = p.lanes[l];
-    if (!u) continue;
-    if (u.frozen) {
-      u.frozen = false;
-      emit(st, { t: 'thaw', to: unitRef(u) });
-      continue;
-    }
-    const strikes = has(u, 'double') ? 2 : 1;
-    for (let i = 0; i < strikes; i++) {
-      if (st.winner !== null || !alive(st, u) || u.atk <= 0) break;
-      strike(st, u, i);
-    }
-    if (st.winner !== null) break;
-  }
-  return flush(st);
-}
-
-/** ターンを相手に渡し、相手のターンをはじめる */
-export function passTurn(st) {
-  if (st.winner !== null) return flush(st);
-  if (st.turn >= RULES.turnLimit) {
-    const [a, b] = st.players;
-    st.winner = a.hp === b.hp ? 'draw' : a.hp > b.hp ? 0 : 1;
-    emit(st, { t: 'end', winner: st.winner, byLimit: true });
-    return flush(st);
-  }
-  st.active = 1 - st.active;
-  return beginTurn(st);
-}
-
-/** ターン終了（攻撃 → 相手のターン開始まで） */
-export function endTurn(st) {
-  const a = attackPhase(st);
-  if (st.winner !== null) return a;
-  return a.concat(passTurn(st));
-}
-
+/** 降参 */
 export function surrender(st, pi) {
-  if (st.winner !== null) return flush(st);
+  if (st.winner !== null) return [];
   st.winner = 1 - pi;
-  emit(st, { t: 'end', winner: st.winner, surrender: true });
+  emit(st, { t: 'end', winner: st.winner, surrendered: true, board: computeBoard(st) });
   return flush(st);
 }
 
-/** いちばんダメージを与えたカード（リザルトの MVP） */
-export function mvpOf(st, pi) {
-  const by = st.stats[pi].byCard;
+/** 盤面の深いコピー（AI の先読み用） */
+export function cloneState(st) {
+  return clone(st);
+}
+
+/** 自分の盤面で最も活躍したメンバー（リザルト MVP 用） */
+export function findMvp(st, pi = 0) {
+  computeBoard(st);
   let best = null;
-  for (const [k, v] of Object.entries(by)) if (!best || v > best.v) best = { k, v };
+  for (const si of SPOT_IDX) {
+    for (const u of st.players[pi].spots[si]) {
+      if (u.token) continue;
+      if (!best || u.power > best.power) {
+        best = { id: u.id, sup: u.sup, power: u.power, spot: si };
+      }
+    }
+  }
   return best;
 }

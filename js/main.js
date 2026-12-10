@@ -4,6 +4,7 @@ import { DRAFT, BONUS_DRAFT } from './rules.js';
 import { CPUS } from './cpus.js';
 import { createDraft } from './draft.js';
 import { autoPick, buildDeck, deckName } from './deck.js';
+import { computeBoard, findMvp } from './engine.js';
 import { randomSeed } from './util.js';
 import * as store from './store.js';
 import * as audio from './audio.js';
@@ -226,23 +227,13 @@ export const app = {
       }
     }
     this.save();
-    const me = st.players[0];
+    const board = computeBoard(st);
     const stats = st.stats[0];
-    let mvp = null;
-    let best = 0;
-    for (const [k, v] of Object.entries(stats.byCard)) {
-      if (v > best) {
-        const c = deck.find((x) => x.k === k);
-        if (c) {
-          best = v;
-          mvp = { id: c.id, sup: c.sup, v };
-        }
-      }
-    }
+    const mvp = findMvp(st, 0);
     this.go('result', {
       cpu: cpu.id, mode, win, draw, surrendered: !!surrendered,
-      hp: Math.max(0, me.hp), maxHp: me.maxHp, turns: me.turns,
-      dealt: stats.dealt, kills: stats.kills, played: stats.played, healed: stats.healed,
+      wins: board.wins, totals: board.totals, spots: board.spots,
+      played: stats.played, events: stats.events, chemPeak: stats.chemPeak,
       mvp, deck, firstWin, unlockedCard, nextCpu, challenge,
     });
   },
@@ -310,7 +301,7 @@ function boot() {
   window.addEventListener('pointerdown', wake, { passive: true });
   window.addEventListener('keydown', wake);
   document.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.card, .unit, .slot, .swipe')) e.preventDefault();
+    if (e.target.closest('.card, .sp-unit, .spot-col, .swipe')) e.preventDefault();
   });
   app.go('title');
   // 動作確認（自動テスト）用
