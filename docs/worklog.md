@@ -75,4 +75,6 @@
 ### この環境からできなかったこと
 
 - GitHub Pages を有効にする設定（API の `/pages` がこの環境からは使えない）。リポジトリの Settings → Pages で、Source を「Deploy from a branch」、Branch を `main` と `/ (root)` にして Save する
+- 既定のブランチを `main` にする設定（リポジトリの設定の変更がこの環境からはできない）。いまは作業ブランチが既定のまま。Settings → General → Default branch で切りかえられる
+- 公開後の表示の確認（この環境からは shinpoyo.com に接続できない）
 
