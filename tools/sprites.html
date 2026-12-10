@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SWIPE DECK 絵の一覧（開発用）</title>
+<title>SWIPE DECK 写真一覧（開発用）</title>
 <style>
-  body { margin: 0; padding: 16px; background: #0e5a55; font: 13px/1.4 system-ui, sans-serif; color: #fff; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-  figure { margin: 0; background: radial-gradient(circle at 50% 40%, #fff 0, #e9f0ff 70%); border: 3px solid #2b2140; border-radius: 14px; padding: 4px; color: #2b2140; text-align: center; }
-  figure svg { width: 100%; aspect-ratio: 1; display: block; }
-  figcaption { font-weight: 700; padding-bottom: 4px; }
+  body { margin: 0; padding: 18px; background: #f7f7fa; font: 13px/1.4 system-ui, sans-serif; color: #111827; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  figure { margin: 0; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(15,23,42,.08); text-align: center; }
+  figure img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+  figcaption { font-weight: 700; padding: 6px 8px; }
 </style>
 </head>
 <body>
@@ -17,9 +17,9 @@
 <script type="module">
   import { CARDS } from '../js/cards.js';
   import { CPUS } from '../js/cpus.js';
-  import { spriteSVG } from '../js/art.js';
-  const items = [...CARDS.map((c) => [c.name, c.art]), ...CPUS.map((c) => [`CPU ${c.name}`, c.art])];
-  document.getElementById('g').innerHTML = items.map(([n, a]) => `<figure>${spriteSVG(a)}<figcaption>${n}</figcaption></figure>`).join('');
+  import { photoHTML } from '../js/art.js';
+  const items = [...CARDS.map((c) => [`${c.name}${c.age ? ` (${c.age})` : ''}`, c.art]), ...CPUS.map((c) => [`CPU ${c.name} (${c.age})`, c.art])];
+  document.getElementById('g').innerHTML = items.map(([n, a]) => `<figure>${photoHTML(a)}<figcaption>${n}</figcaption></figure>`).join('');
 </script>
 </body>
 </html>

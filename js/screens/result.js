@@ -92,7 +92,7 @@ export default function resultScreen(root, r, app) {
       </div>
       ${mvp}
       <details class="rs-deck panel">
-        <summary>使ったデッキ（${realDeck.length} 枚${fillerN ? `＋みならい兵 ${fillerN}` : ''}）</summary>
+        <summary>使ったデッキ（${realDeck.length} 枚${fillerN ? `＋新人タロウ ${fillerN}` : ''}）</summary>
         <div class="card-grid">${realDeck.map((c) => thumbCard(c.id, c.sup, { attrs: `data-sup="${c.sup ? 1 : 0}" role="button" tabindex="0"` })).join('')}</div>
       </details>
     </div>

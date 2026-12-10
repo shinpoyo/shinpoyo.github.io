@@ -29,17 +29,17 @@ export const BONUS_DRAFT = Object.freeze({
 });
 
 export const RARITIES = Object.freeze({
-  N: { label: 'N', name: 'ノーマル', weight: 56, rank: 0 },
-  R: { label: 'R', name: 'レア', weight: 28, rank: 1 },
-  SR: { label: 'SR', name: 'スーパーレア', weight: 12, rank: 2 },
-  SSR: { label: 'SSR', name: 'ウルトラレア', weight: 4, rank: 3 },
+  N: { label: 'N', name: 'スタンダード', weight: 56, rank: 0 },
+  R: { label: 'R', name: '人気会員', weight: 28, rank: 1 },
+  SR: { label: 'SR', name: 'ハイスペ', weight: 12, rank: 2 },
+  SSR: { label: 'SSR', name: '殿堂入り', weight: 4, rank: 3 },
 });
 
 export const ROLES = Object.freeze({
   atk: { name: '攻撃', desc: '攻撃が高く、相手の HP を削る' },
   def: { name: '防御', desc: '耐久が高く、レーンを守る' },
   sup: { name: '補助', desc: '回復・ドロー・強化で助ける' },
-  spl: { name: '呪文', desc: '場に残らず、すぐに効果が出る' },
+  spl: { name: 'イベント', desc: '場に残らず、すぐに効果が出る' },
 });
 
 // キーワード能力。desc は図鑑・カード詳細・あそびかたで使う

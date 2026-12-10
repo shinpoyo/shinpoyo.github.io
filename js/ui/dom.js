@@ -84,6 +84,7 @@ export function openSheet(inner, { cls = '', dismissable = true, label = '' } = 
   const wrap = el(`<div class="sheet-wrap ${cls}">
     <div class="sheet-bg"></div>
     <div class="sheet" role="dialog" aria-modal="true"${label ? ` aria-label="${esc(label)}"` : ''}>
+      <div class="sheet-grab" aria-hidden="true"></div>
       ${dismissable ? `<button class="sheet-x" type="button" data-x aria-label="とじる">${ICON.close}</button>` : ''}
       <div class="sheet-body">${inner}</div>
     </div>

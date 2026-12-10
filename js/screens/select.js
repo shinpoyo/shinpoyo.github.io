@@ -1,10 +1,10 @@
-// CPU バトル：相手えらび
+// CPU バトル：ライバルえらび（マッチングアプリのメッセージ・プロフィール一覧風）
 
 import { RULES } from '../rules.js';
 import { CPUS } from '../cpus.js';
 import { CARD_MAP } from '../cards.js';
 import { buildDeck } from '../deck.js';
-import { spriteSVG } from '../art.js';
+import { photoHTML } from '../art.js';
 import { thumbCard } from '../ui/cardview.js';
 import { ICON } from '../ui/icons.js';
 import { esc, openSheet } from '../ui/dom.js';
@@ -18,7 +18,7 @@ export function starsHTML(n, max = 5) {
 }
 
 export function cpuFace(cpu, cls = '') {
-  return `<div class="cpu-face ${cls}" style="--cc:${cpu.color}">${spriteSVG(cpu.art)}</div>`;
+  return `<div class="cpu-face ${cls}" style="--cc:${cpu.color}">${photoHTML(cpu.art, { eager: true })}</div>`;
 }
 
 export default function selectScreen(root, params, app) {
@@ -36,8 +36,8 @@ export default function selectScreen(root, params, app) {
     return `<button class="cpu-card${open ? '' : ' locked'}${won ? ' won' : ''}" type="button" data-cpu="${c.id}" style="--cc:${c.color}"${open ? '' : ' aria-disabled="true"'}>
       ${cpuFace(c)}
       <div class="cpu-body">
-        <div class="cpu-name"><b>${esc(c.name)}</b><small>${esc(c.title)}</small></div>
-        ${starsHTML(c.stars)}
+        <div class="cpu-name"><b>${esc(c.name)}</b>${c.age ? `<span class="cpu-age">${c.age}</span>` : ''}<small>${esc(c.title)}</small></div>
+        <div class="cpu-sub">${starsHTML(c.stars)}${c.area ? `<span class="cpu-area">${ICON.pin}${esc(c.area)}</span>` : ''}</div>
         <p>${open ? esc(c.desc) : `${esc(CPUS[i - 1].name)}に勝つと挑戦できます`}</p>
         ${open && rw ? `<p class="cpu-rw">${ICON.trophy}<span>${won ? 'ごほうび獲得ずみ' : `勝つと「${esc(rw.name)}」が出会いに出る`}</span></p>` : ''}
       </div>
@@ -63,8 +63,8 @@ export default function selectScreen(root, params, app) {
       <div class="vs-head" style="--cc:${cpu.color}">
         ${cpuFace(cpu, 'xl')}
         <div>
-          <p class="vs-title">${esc(cpu.title)}</p>
-          <h2>${esc(cpu.name)}</h2>
+          <p class="vs-title">${esc(cpu.title)}${cpu.area ? ` ・ ${esc(cpu.area)}` : ''}</p>
+          <h2>${esc(cpu.name)}${cpu.age ? ` <small>${cpu.age}</small>` : ''}</h2>
           ${starsHTML(cpu.stars)}
           <p class="vs-meta">HP ${cpu.hp} ・ 強さ「${LEVEL[cpu.level]}」</p>
         </div>
@@ -72,7 +72,7 @@ export default function selectScreen(root, params, app) {
       <p class="bubble">${esc(cpu.lines.start)}</p>
       <p class="vs-desc">${esc(cpu.desc)}</p>
       ${rw ? `<div class="vs-reward">${thumbCard(rw.id)}<p>${won ? 'ごほうびはもう獲得しています。' : `<b>はじめて勝つと</b>「${esc(rw.name)}」が出会いに出るようになり、次の相手があらわれます。`}</p></div>` : ''}
-      <div class="vs-deck"><p><b>あなたのデッキ</b> ${real.length} 枚${real.length < RULES.deckSize ? `＋みならい兵 ${RULES.deckSize - real.length} 枚` : ''}</p>${curveHTML(deck)}</div>
+      <div class="vs-deck"><p><b>あなたのデッキ</b> ${real.length} 枚${real.length < RULES.deckSize ? `＋新人タロウ ${RULES.deckSize - real.length} 枚` : ''}</p>${curveHTML(deck)}</div>
       <button class="btn primary wide xl" type="button" data-go>${ICON.sword}たたかう！</button>
     </div>`;
     const sh = openSheet(inner, { cls: 'vs-wrap', label: `${cpu.name}と対戦` });

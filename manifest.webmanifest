@@ -1,14 +1,14 @@
 {
   "name": "SWIPE DECK",
   "short_name": "SWIPE DECK",
-  "description": "スワイプでカードと出会い、デッキを作って戦うカードゲーム",
+  "description": "マッチングアプリ風スワイプで出会い、自分だけのデッキで対戦するスマホ向けカードゲーム",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b4b47",
-  "theme_color": "#0e5a55",
+  "background_color": "#f7f7fa",
+  "theme_color": "#ffffff",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

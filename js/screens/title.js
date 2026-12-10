@@ -1,4 +1,4 @@
-// タイトル画面
+// タイトル画面（マッチングアプリ風ホーム）
 
 import { CARDS, COLLECTIBLE } from '../cards.js';
 import { CPUS } from '../cpus.js';
@@ -24,7 +24,7 @@ export default function titleScreen(root, params, app) {
   root.innerHTML = `
     <div class="ttl-top">
       <div class="ttl-rec">
-        <span class="pill">${ICON.trophy}CPU ${beaten}/${CPUS.length}</span>
+        <span class="pill">${ICON.trophy}ライバル ${beaten}/${CPUS.length}</span>
         <span class="pill">${ICON.flag}連勝 ${s.rec.best}</span>
         <span class="pill">${ICON.book}図鑑 ${got}/${COLLECTIBLE.length}</span>
       </div>
@@ -36,12 +36,15 @@ export default function titleScreen(root, params, app) {
         ${thumbCard(right.id, false, { cls: 'f3' })}
         ${thumbCard(center.id, true, { cls: 'f2' })}
       </div>
-      <h1 class="logo"><span class="l1">SWIPE</span><span class="l2">DECK</span></h1>
+      <div class="brand">
+        <span class="brand-ico" aria-hidden="true">${ICON.heart}</span>
+        <h1 class="logo"><span class="l1">SWIPE</span><span class="l2">DECK</span></h1>
+      </div>
       <p class="tag">スワイプで出会って、デッキで勝つ。</p>
     </div>
     <nav class="ttl-menu">
       ${s.run ? `<button class="btn green big" type="button" data-act="resume">${ICON.play}<span>つづきから<small>${esc(app.runLabel())}</small></span></button>` : ''}
-      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプチャレンジ<small>36 枚の出会いから、デッキを作る</small></span></button>
+      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプチャレンジ<small>36 人の出会いから、デッキを作る</small></span></button>
       <button class="btn blue big${hasDeck ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>CPUバトル<small>${hasDeck ? `「${esc(s.current.name)}」で 5 人と対戦` : 'まずはスワイプでデッキを作ろう'}</small></span></button>
       <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>連勝チャレンジ<small>新しいデッキで 5 連勝をめざす</small></span></button>
     </nav>

@@ -115,8 +115,8 @@ export default function deckScreen(root, { from, mode }, app) {
       const lack = RULES.deckSize - n;
       const spare = ctx.pool.length - n;
       warn.innerHTML = spare > 0
-        ? `あと ${lack} 枚えらべます（えらばないと「みならい兵」が入ります）`
-        : `足りない ${lack} 枚は「みならい兵」が入ります`;
+        ? `あと ${lack} 枚えらべます（えらばないと「新人タロウ」が入ります）`
+        : `足りない ${lack} 枚は「新人タロウ」が入ります`;
       warn.hidden = false;
     } else {
       warn.hidden = true;

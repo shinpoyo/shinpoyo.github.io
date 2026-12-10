@@ -1,14 +1,15 @@
 // カードの見た目（HTML の文字列を返す）
+// マッチングアプリ風のフルブリード写真プロフィールカード：
 // 大きいカード（出会い・詳細）／小さいカード（一覧・手札）／場のユニット／カードの裏
 
 import { CARD_MAP, cardStats } from '../cards.js';
 import { describe, superText, sortKw } from '../text.js';
 import { KEYWORDS } from '../rules.js';
-import { spriteSVG } from '../art.js';
+import { photoHTML } from '../art.js';
 import { ICON, KW_ICON } from './icons.js';
 import { esc } from './dom.js';
 
-export const ROLE_LABEL = { atk: '攻撃', def: '防御', sup: '補助', spl: '呪文' };
+export const ROLE_LABEL = { atk: '攻撃', def: '防御', sup: '補助', spl: 'イベント' };
 
 function statsOf(id, sup) {
   const base = cardStats(id, false);
@@ -20,7 +21,7 @@ function statsOf(id, sup) {
   };
 }
 
-/** 効果の 1 行。「登場時：」などを見出しにして、数字を太くする */
+/** 効果の 1 行。「登場時：」などを見出しにして、数字を強調する */
 function fmtLine(line) {
   return esc(line)
     .replace(/^(登場時|倒れたとき|ターン開始時)：/, '<em>$1</em>')
@@ -36,7 +37,7 @@ const statBadges = (s, up) =>
   `<div class="st hp${up.hp ? ' up' : ''}">${ICON.heart}<b>${s.hp}</b></div>`;
 
 /**
- * 大きいカード
+ * 大きいカード（マッチングアプリ風プロフィールカード）
  * @param {string} id
  * @param {boolean} sup SUPER LIKE 版
  * @param {object} [o]
@@ -49,47 +50,73 @@ export function bigCard(id, sup = false, o = {}) {
   const { s, base, up } = statsOf(id, sup);
   const d = describe(id, sup);
   const newKw = d.kw.filter((k) => !base.kw.includes(k));
-  const len = d.lines.join('').length + d.kw.length * 5 + (o.quote === false ? 0 : 8);
-  const dense = len > 40 ? ' dense' : '';
-  const quote = o.quote !== false && c.quote ? `<p class="quote">「${esc(c.quote)}」</p>` : '';
+  const isUnit = s.type === 'unit';
+  const len = d.lines.join('').length + d.kw.length * 5 + (o.quote === false ? 0 : 12);
+  const dense = len > 42 ? ' dense' : '';
+  const quote = o.quote !== false && c.quote ? `<p class="quote">${esc(c.quote)}</p>` : '';
   const hint = o.superHint && c.sl
-    ? `<div class="slb">${ICON.star}<span><small>SUPER LIKE なら</small>${esc(superText(id))}</span></div>`
+    ? `<div class="slb">${ICON.star}<span><small>SUPER LIKE 特典</small>${esc(superText(id))}</span></div>`
     : '';
-  return `<div class="card big r-${c.rarity} role-${c.role}${sup ? ' is-sup' : ''}${o.cls ? ` ${o.cls}` : ''}" data-id="${id}"${sup ? ' data-sup="1"' : ''}>
+  const profileSub = isUnit && c.job
+    ? `<div class="sub">${ICON.briefcase}<span>${esc(c.job)}</span><span class="dot">·</span>${ICON.pin}<span>${esc(c.area)}${c.dist ? ` ${esc(c.dist)}` : ''}</span></div>`
+    : (!isUnit ? `<div class="sub ev">${ICON.sparkle}<span>${esc(c.category || 'イベント')}カード</span></div>` : '');
+  const statusPill = sup
+    ? `<div class="supmark">${ICON.star}<span>SUPER</span></div>`
+    : (isUnit && c.online ? '<div class="online"><i></i>オンライン</div>' : '');
+  const likesPill = isUnit && c.likes
+    ? `<span class="likes-badge">${ICON.heart}<b>${esc(c.likes)}</b></span>`
+    : '';
+  const nameBlock = isUnit
+    ? `<div class="nm">
+        <b>${esc(c.name)}</b>${c.age ? `<span class="age">${c.age}</span>` : ''}${c.verified ? `<span class="ver" title="本人確認済み">${ICON.verified}</span>` : ''}
+        <i class="rtag">${ROLE_LABEL[c.role]}</i>
+      </div>`
+    : `<div class="nm ev"><i class="rtag">${esc(c.category || 'イベント')}</i><b>${esc(c.name)}</b></div>`;
+
+  return `<div class="card big r-${c.rarity} role-${c.role}${sup ? ' is-sup' : ''}${!isUnit ? ' is-spell' : ''}${o.cls ? ` ${o.cls}` : ''}" data-id="${id}"${sup ? ' data-sup="1"' : ''}>
   <div class="cf">
-    <div class="art">${spriteSVG(c.art)}</div>
+    <div class="art">${photoHTML(c.art, { eager: true })}</div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="pbar" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
     <div class="cost${up.cost ? ' up' : ''}"><b>${s.cost}</b></div>
-    <div class="rar">${c.rarity}</div>
-    ${sup ? `<div class="supmark">${ICON.star}</div>` : ''}
-    <div class="nm"><i>${ROLE_LABEL[c.role]}</i><b>${esc(c.name)}</b></div>
-    <div class="tx${dense}">
-      ${d.kw.length ? `<div class="kws">${d.kw.map((k) => kwChip(k, newKw.includes(k))).join('')}</div>` : ''}
-      ${d.lines.map((l) => `<p>${fmtLine(l)}</p>`).join('')}
-      ${!d.kw.length && !d.lines.length ? '<p class="plain">とくべつな能力はない</p>' : ''}
-      ${quote}
+    ${statusPill}
+    <div class="top-r">
+      ${likesPill}
+      <div class="rar">${c.rarity}</div>
     </div>
-    ${hint}
-    ${s.type === 'unit' ? statBadges(s, up) : ''}
+    <div class="overlay${o.superHint && c.sl ? ' has-slb' : ''}">
+      ${nameBlock}
+      ${profileSub}
+      <div class="tx${dense}">
+        ${d.kw.length ? `<div class="kws">${d.kw.map((k) => kwChip(k, newKw.includes(k))).join('')}</div>` : ''}
+        ${d.lines.map((l) => `<p class="fx">${fmtLine(l)}</p>`).join('')}
+        ${!d.kw.length && !d.lines.length ? '<p class="plain">とくべつな能力はない</p>' : ''}
+        ${quote}
+      </div>
+      ${hint}
+    </div>
+    ${isUnit ? statBadges(s, up) : ''}
   </div>
 </div>`;
 }
 
-/** 小さいカード（獲得一覧・デッキ・図鑑） */
+/** 小さいカード（獲得一覧・デッキ・手札・図鑑） */
 export function thumbCard(id, sup = false, o = {}) {
   const c = CARD_MAP[id];
   const { s, up } = statsOf(id, sup);
   const kw = sortKw(s.kw);
   const n = [...c.name].length;
   const nameCls = n >= 7 ? ' xl' : n >= 6 ? ' l' : '';
-  return `<div class="card thumb r-${c.rarity} role-${c.role}${sup ? ' is-sup' : ''}${o.cls ? ` ${o.cls}` : ''}" data-id="${id}"${o.attrs ? ` ${o.attrs}` : ''}>
+  return `<div class="card thumb r-${c.rarity} role-${c.role}${sup ? ' is-sup' : ''}${s.type === 'spell' ? ' is-spell' : ''}${o.cls ? ` ${o.cls}` : ''}" data-id="${id}"${o.attrs ? ` ${o.attrs}` : ''}>
   <div class="cf">
-    <div class="art">${spriteSVG(c.art)}</div>
+    <div class="art">${photoHTML(c.art)}</div>
+    <div class="scrim" aria-hidden="true"></div>
     <div class="cost${up.cost ? ' up' : ''}"><b>${s.cost}</b></div>
     <div class="rar">${c.rarity}</div>
     ${sup ? `<div class="supmark">${ICON.star}</div>` : ''}
     <div class="nm${nameCls}"><b>${esc(c.name)}</b></div>
     ${kw.length ? `<div class="kwi">${kw.map((k) => `<i>${KW_ICON[k]}</i>`).join('')}</div>` : ''}
-    ${s.type === 'unit' ? statBadges(s, up) : '<div class="spl">呪文</div>'}
+    ${s.type === 'unit' ? statBadges(s, up) : '<div class="spl">イベント</div>'}
     ${o.extra || ''}
   </div>
 </div>`;
@@ -106,11 +133,13 @@ export function unknownCard(id, o = {}) {
 </div>`;
 }
 
-/** カードの裏 */
+/** カードの裏（マッチングアプリ風ブランドカードバック） */
 export function cardBack(cls = '') {
   return `<div class="card back${cls ? ` ${cls}` : ''}"><div class="cf"><div class="cb">
-    <span class="cb-ico l">${ICON.heart}</span><span class="cb-ico s">${ICON.star}</span><span class="cb-ico n">${ICON.x}</span>
-    <b>SWIPE<br>DECK</b></div></div></div>`;
+    <span class="cb-heart">${ICON.heart}</span>
+    <b>SWIPE<br>DECK</b>
+    <small>FIND YOUR MATCH</small>
+  </div></div></div>`;
 }
 
 /** 手札のカード */
@@ -134,7 +163,8 @@ export function unitTile(u) {
   const hpCls = u.hp < u.maxHp ? ' hurt' : u.maxHp > base.hp ? ' up' : '';
   const n = [...u.name].length;
   return `<div class="unit r-${c.rarity} role-${c.role}${u.sup ? ' is-sup' : ''}${u.frozen ? ' frozen' : ''}${u.shield ? ' shielded' : ''}" data-uid="${u.uid}">
-  <div class="art">${spriteSVG(c.art)}</div>
+  <div class="art">${photoHTML(c.art, { eager: true })}</div>
+  <div class="scrim" aria-hidden="true"></div>
   <div class="nm${n >= 6 ? ' l' : ''}">${esc(u.name)}</div>
   <div class="kwi">${kw.map((k) => `<i data-kw="${k}">${KW_ICON[k]}</i>`).join('')}</div>
   ${u.sup ? `<div class="supmark">${ICON.star}</div>` : ''}

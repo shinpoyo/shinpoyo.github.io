@@ -62,10 +62,10 @@ export default function draftScreen(root, { run }, app) {
     const left = remaining(d);
     let warn = '';
     if (!bonus && d.picks.length + left < RULES.deckSize) {
-      warn = `<p class="warn">このままだと ${RULES.deckSize} 枚に届きません（足りない分は「みならい兵」が入ります）</p>`;
+      warn = `<p class="warn">このままだと ${RULES.deckSize} 枚に届きません（足りない分は「新人タロウ」が入ります）</p>`;
     }
     V('info').innerHTML = `<div class="roles">
-        ${['atk', 'def', 'sup', 'spl'].map((r) => `<span class="rchip role-${r}"><i></i>${{ atk: '攻撃', def: '防御', sup: '補助', spl: '呪文' }[r]} <b>${roles[r]}</b></span>`).join('')}
+        ${['atk', 'def', 'sup', 'spl'].map((r) => `<span class="rchip role-${r}"><i></i>${{ atk: '攻撃', def: '防御', sup: '補助', spl: 'イベント' }[r]} <b>${roles[r]}</b></span>`).join('')}
         <span class="rchip avg">平均コスト <b>${pool.length ? avgCost(pool).toFixed(1) : '-'}</b></span>
       </div>${warn}`;
   }
@@ -348,7 +348,7 @@ export default function draftScreen(root, { run }, app) {
       <h2>${bonus ? 'ボーナス出会い おしまい！' : '出会い おしまい！'}</h2>
       <p class="big-num"><b>${n}</b> 枚 獲得${sups.length ? ` <span class="sp">${ICON.star}${sups.length}</span>` : ''}</p>
       ${n ? `<div class="mini-grid">${picks.slice(-12).map((p) => thumbCard(p.id, p.sup)).join('')}</div>` : '<p>カードを 1 枚も獲得しませんでした。</p>'}
-      ${!bonus && n < RULES.deckSize ? `<p class="muted">足りない ${RULES.deckSize - n} 枚は「みならい兵」が入ります。</p>` : ''}
+      ${!bonus && n < RULES.deckSize ? `<p class="muted">足りない ${RULES.deckSize - n} 枚は「新人タロウ」が入ります。</p>` : ''}
       <button class="btn primary wide" type="button" data-x2>${ICON.deck}${bonus ? 'デッキを見なおす' : 'デッキを組む'}</button>
     </div>`;
     sfx('unlock');
@@ -362,10 +362,10 @@ export default function draftScreen(root, { run }, app) {
 
   function openList() {
     const picks = [...d.picks].reverse();
-    const inner = `<h2>獲得したカード <small>${d.picks.length}/${d.maxPicks}</small></h2>
+    const inner = `<h2>マッチしたカード <small>${d.picks.length}/${d.maxPicks}</small></h2>
       ${picks.length ? `<div class="card-grid">${picks.map((p) => thumbCard(p.id, p.sup, { attrs: `data-id="${p.id}" data-sup="${p.sup ? 1 : 0}" role="button" tabindex="0"` })).join('')}</div>`
         : '<p class="muted">まだありません。右にスワイプで LIKE！</p>'}`;
-    const sh = openSheet(inner, { cls: 'list-wrap', label: '獲得したカード' });
+    const sh = openSheet(inner, { cls: 'list-wrap', label: 'マッチしたカード' });
     pressable(sh.el, '.card-grid .card', { tap: (t) => showCardDetail(t.dataset.id, t.dataset.sup === '1') });
   }
 
@@ -374,7 +374,7 @@ export default function draftScreen(root, { run }, app) {
     const inner = `<h2>メニュー</h2>
       <div class="menu-list">
         <button class="btn wide" type="button" data-m="title">${ICON.back}タイトルにもどる<small>あとで「つづきから」再開できます</small></button>
-        ${canEnd ? `<button class="btn gold wide" type="button" data-m="end">${ICON.check}ここで終えてデッキを組む<small>${d.picks.length < RULES.deckSize ? `足りない ${RULES.deckSize - d.picks.length} 枚は「みならい兵」になります` : `いま ${d.picks.length} 枚`}</small></button>` : ''}
+        ${canEnd ? `<button class="btn gold wide" type="button" data-m="end">${ICON.check}ここで終えてデッキを組む<small>${d.picks.length < RULES.deckSize ? `足りない ${RULES.deckSize - d.picks.length} 枚は「新人タロウ」になります` : `いま ${d.picks.length} 枚`}</small></button>` : ''}
         <button class="btn wide" type="button" data-m="help">${ICON.question}あそびかた</button>
         <button class="btn danger wide" type="button" data-m="quit">${ICON.trash}${bonus ? 'ボーナス出会いをとばす' : 'この出会いをやめる'}</button>
       </div>`;
