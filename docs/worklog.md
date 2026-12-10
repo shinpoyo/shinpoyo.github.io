@@ -30,6 +30,7 @@
 - ホーム画面用のアイコン（`icon.svg`・`icon-*.png`）と `manifest.webmanifest`
 - テスト（`tests/`、41 件）と自動対戦ツール（`tools/simulate.mjs`）。自動対戦の結果を見ながら CPU のデッキと HP を調整した
 - README・仕様（`docs/spec.md`）・この作業履歴
+- すぐ遊べるよう、Claude のページ（アーティファクト）にも置いた。開けるのは本人だけ
 
 ### 確かめたこと
 
@@ -54,7 +55,7 @@
 
 ### 残っていること・次の候補
 
-- GitHub Pages での公開（リポジトリにまだ main ブランチがない）
+- GitHub Pages での公開（リポジトリにまだ main ブランチがなく、いまは作業ブランチ `ccr-474121c0-tfyfbt` が既定のブランチになっている）
 - 実機（iPhone の Safari・Android の Chrome）でのスワイプの感触
 - バランス：アクア（★2）が易しすぎ、ノクス（★5）がやや難しい。SUPER LIKE の回数と強さ
 - オフラインで遊べるようにする（service worker）、BGM
