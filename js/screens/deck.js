@@ -196,7 +196,7 @@ export default function deckScreen(root, { from, mode, cpu = null, spotId = null
   function openSaved() {
     const s = app.s;
     const render = () => `<h2>${ICON.save} 保存したチーム</h2>
-      <p class="muted">いまのヒーローとマッチ候補を ${SLOTS} つまで保存できます。</p>
+      <p class="muted">いまのリーダーとマッチ候補を ${SLOTS} つまで保存できます。</p>
       <div class="slot-list">${s.saved
         .map((sv, i) => {
           if (!sv) {

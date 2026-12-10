@@ -14,7 +14,7 @@ export function skillLine(skill) {
     case 'heal': return `アピール＋味方全員のハート +${n}`;
     case 'boost': return `アピール＋味方全員の魅力 +${n}`;
     case 'guard': return 'アピール＋自分に🛡️ガード（被ダメ半減＆かばう）';
-    case 'combo': return `同じ趣味の味方かヒーローがいれば魅力 +${n}`;
+    case 'combo': return `同じ趣味の味方かリーダーがいれば魅力 +${n}`;
     case 'drain': return `アピール＋自分のハート +${n}`;
     case 'snipe': return `相手の🛡️ガードを無視して +${n} アピール`;
     default: return '相手 1 人にアピール';

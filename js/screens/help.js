@@ -15,7 +15,7 @@ export default function helpScreen(root, params, app) {
       <section class="panel hs flow">
         <h2>超シンプル！4 ステップ</h2>
         <ol class="steps">
-          <li><i class="c-gold">${ICON.star}</i><b>ヒーロー</b><span>リーダーを 1 人えらぶ</span></li>
+          <li><i class="c-gold">${ICON.star}</i><b>リーダー</b><span>応援役を 1 人えらぶ</span></li>
           <li><i class="c-like">${ICON.heart}</i><b>スワイプ</b><span>${DRAFT.size} 人から候補を集める</span></li>
           <li><i class="c-blue">${ICON.deck}</i><b>3 人選出</b><span>相手と場所を見て選ぶ</span></li>
           <li><i class="c-orange">${ICON.sword}</i><b>対決</b><span>相手 3 人を落とせば勝ち</span></li>
@@ -23,10 +23,10 @@ export default function helpScreen(root, params, app) {
       </section>
 
       <section class="panel hs">
-        <h2>${ICON.star} ① ヒーロー（リーダー応援枠）</h2>
+        <h2>${ICON.star} ① リーダー（応援枠）</h2>
         <ul>
-          <li>最初に 5 人の中から自分の <b>ヒーロー</b> を 1 人えらびます。</li>
-          <li><b>💖 相性パッシブ</b>：ヒーローと同じ趣味タグの仲間を連れていくと、バトルで<b>魅力 +${RULES.heroMatchAtk}・ハート +${RULES.heroMatchHp}</b>！</li>
+          <li>最初に 5 人の中から自分の <b>リーダー</b> を 1 人えらびます。</li>
+          <li><b>💖 相性パッシブ</b>：リーダーと同じ趣味タグの仲間を連れていくと、バトルで<b>魅力 +${RULES.heroMatchAtk}・ハート +${RULES.heroMatchHp}</b>！</li>
           <li><b>★ 必殺アピール</b>：試合中 1 回だけ、自分のターンにいつでも追加発動できる切り札です。</li>
         </ul>
       </section>
@@ -41,7 +41,7 @@ export default function helpScreen(root, params, app) {
         <ul>
           <li>${DRAFT.size} 人と出会い、気に入った人を最大 <b>${DRAFT.maxPicks} 人</b>までマッチ候補にキープできます。</li>
           <li><b>SUPER LIKE（${DRAFT.supers} 回だけ）</b>で選んだ本命は<b>魅力 +${RULES.superAtk}・ハート +${RULES.superHp}</b> の超強化版！</li>
-          <li><b>💖 相性◎</b> がついている人はヒーローと同じ趣味タグの目印です。</li>
+          <li><b>💖 相性◎</b> がついている人はリーダーと同じ趣味タグの目印です。</li>
         </ul>
       </section>
 
@@ -50,7 +50,7 @@ export default function helpScreen(root, params, app) {
         <div class="tags help-tags">${UNIT_TAGS.map((t) => `<span class="tchip hot" style="--tc:${TAGS[t].color}">${TAGS[t].emoji}<span>${TAGS[t].name}</span></span>`).join('')}</div>
         <ul>
           <li>対戦前に<b>「今日のデート場所」</b>と<b>「ライバルの 3 人」</b>が見えます。</li>
-          <li>マッチ候補の中から、場所ボーナス（📍）やヒーロー相性（💖）が活きる <b>${RULES.partySize} 人だけ</b> を選んでデートに出発！</li>
+          <li>マッチ候補の中から、場所ボーナス（📍）やリーダー相性（💖）が活きる <b>${RULES.partySize} 人だけ</b> を選んでデートに出発！</li>
         </ul>
       </section>
 
@@ -73,7 +73,7 @@ export default function helpScreen(root, params, app) {
       <section class="panel hs">
         <h2>${ICON.flag} モード</h2>
         <dl class="modes">
-          <dt>スワイプで出会う → デート対決</dt><dd>ヒーロー選択＋${DRAFT.size} 人スワイプで候補を集め、${CPUS.length} 人のライバルと対戦。初勝利でごほうびキャラが解放されます。</dd>
+          <dt>スワイプで出会う → デート対決</dt><dd>リーダー選択＋${DRAFT.size} 人スワイプで候補を集め、${CPUS.length} 人のライバルと対戦。初勝利でごほうびキャラが解放されます。</dd>
           <dt>5 人抜きチャレンジ</dt><dd>新しい出会いで ${CPUS.length} 人に連続挑戦！勝つたびに<b>ボーナス出会い</b>（${BONUS_DRAFT.size} 人から最大 ${BONUS_DRAFT.maxPicks} 人）で候補を追加できます。</dd>
         </dl>
       </section>

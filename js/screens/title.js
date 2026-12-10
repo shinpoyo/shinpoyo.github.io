@@ -44,11 +44,11 @@ export default function titleScreen(root, params, app) {
         <span class="brand-ico" aria-hidden="true">${ICON.heart}</span>
         <h1 class="logo"><span class="l1">SWIPE</span><span class="l2">DECK</span></h1>
       </div>
-      <p class="tag">ヒーローと 3 人のデート相手で、ライバルに挑む。</p>
+      <p class="tag">リーダーと 3 人のデート相手で、ライバルに挑む。</p>
     </div>
     <nav class="ttl-menu">
       ${s.run ? `<button class="btn green big" type="button" data-act="resume">${ICON.play}<span>つづきから<small>${esc(app.runLabel())}</small></span></button>` : ''}
-      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプで出会う<small>ヒーロー選択 → ${DRAFT.size} 人スワイプ → ${RULES.partySize} 人連れていく</small></span></button>
+      <button class="btn primary big" type="button" data-act="swipe">${ICON.heart}<span>スワイプで出会う<small>リーダー選択 → ${DRAFT.size} 人スワイプ → ${RULES.partySize} 人連れていく</small></span></button>
       <button class="btn blue big${cur ? '' : ' soft'}" type="button" data-act="cpu">${ICON.sword}<span>デート対決（CPU）<small>${cur ? `${esc(curHero?.name || '')}チーム（候補 ${cur.pool.length} 人）で挑戦` : 'まずはスワイプで仲間を見つけよう'}</small></span></button>
       <button class="btn gold big" type="button" data-act="streak">${ICON.flag}<span>5 人抜きチャレンジ<small>新しい出会いからライバル 5 人に連続挑戦</small></span></button>
     </nav>

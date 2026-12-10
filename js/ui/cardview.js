@@ -95,7 +95,7 @@ export function thumbCard(id, sup = false, o = {}) {
   const upHp = s.hp > base.hp;
   const n = [...c.name].length;
   const nameCls = n >= 7 ? ' xl' : n >= 6 ? ' l' : '';
-  const matchMark = o.heroMatch || o.eff?.heroMatch ? '<span class="th-match" title="ヒーロー相性◎">💖</span>' : '';
+  const matchMark = o.heroMatch || o.eff?.heroMatch ? '<span class="th-match" title="リーダー相性◎">💖</span>' : '';
   const spotMark = o.spotMatch || o.eff?.spotMatch ? '<span class="th-spot" title="デート場所相性◎">📍</span>' : '';
 
   return `<div class="card thumb r-${c.rarity} tag-${c.tag}${sup ? ' is-sup' : ''}${o.heroMatch || o.eff?.heroMatch ? ' is-match' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--tc:${t?.color || '#ff3b6b'}" data-id="${id}"${o.attrs ? ` ${o.attrs}` : ''}>

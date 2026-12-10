@@ -187,7 +187,7 @@ export const SPOTS = Object.freeze([
   {
     id: 'museum', name: '現代美術館', emoji: '🎨', color: '#a855f7',
     rule: { op: 'doubleMatch' },
-    desc: 'ヒーローとの「相性マッチ」が 2 倍',
+    desc: 'リーダーとの「相性マッチ」が 2 倍',
   },
   {
     id: 'amusement', name: '夜の遊園地', emoji: '🎡', color: '#f97316',
@@ -211,7 +211,7 @@ export const SKILLS = Object.freeze({
   heal: { name: 'いやしエール', badge: '回復', desc: 'アピールしつつ、味方全員のハートを回復。' },
   boost: { name: '盛り上げ役', badge: '応援', desc: 'アピールしつつ、味方全員の魅力を上げる。' },
   guard: { name: '鉄壁ガード', badge: 'ガード', desc: 'アピールしつつ、自分に🛡️ガード（次ダメージ半減＆味方をかばう）。' },
-  combo: { name: '相性コンボ', badge: '相性◎', desc: '同じ趣味タグの味方かヒーローがいると魅力アップ。' },
+  combo: { name: '相性コンボ', badge: '相性◎', desc: '同じ趣味タグの味方かリーダーがいると魅力アップ。' },
   drain: { name: 'ハート泥棒', badge: '吸収', desc: 'アピールしつつ、自分のハートを回復。' },
   snipe: { name: '一点突破', badge: '貫通', desc: '相手の🛡️ガードを無視して好きな 1 人をねらえる。' },
 });

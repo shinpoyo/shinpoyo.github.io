@@ -16,10 +16,10 @@ export default function heroScreen(root, { mode = 'free' }, app) {
     root.innerHTML = `
       <header class="hdr">
         <button class="icon-btn" type="button" data-act="back" aria-label="タイトルへ">${ICON.back}</button>
-        <h1>ヒーローをえらぶ<small>${mode === 'challenge' ? '5 人抜きチャレンジ' : 'あなたのリーダー＆相性の基準になる 1 人'}</small></h1>
+        <h1>リーダーをえらぶ<small>${mode === 'challenge' ? '5 人抜きチャレンジ' : 'チームの応援＆相性の基準になる 1 人'}</small></h1>
       </header>
 
-      <div class="hero-tabs" role="tablist" aria-label="ヒーロー一覧">
+      <div class="hero-tabs" role="tablist" aria-label="リーダー一覧">
         ${HEROES.map((x, i) => {
           const xt = TAGS[x.tag];
           return `<button class="htab${i === idx ? ' on' : ''}" type="button" role="tab" aria-selected="${i === idx}" data-i="${i}" style="--hc:${x.color}">
