@@ -55,7 +55,24 @@
 
 ### 残っていること・次の候補
 
-- GitHub Pages での公開（リポジトリにまだ main ブランチがなく、いまは作業ブランチ `ccr-474121c0-tfyfbt` が既定のブランチになっている）
+- GitHub Pages での公開 → 次の節
 - 実機（iPhone の Safari・Android の Chrome）でのスワイプの感触
 - バランス：アクア（★2）が易しすぎ、ノクス（★5）がやや難しい。SUPER LIKE の回数と強さ
 - オフラインで遊べるようにする（service worker）、BGM
+
+## 2026-12-10 GitHub Pages で公開する準備
+
+### 依頼
+
+「swipe_deck に作るよ」。shinpoyo.com のサイト側には置かず、swipe_deck リポジトリの GitHub Pages で公開する。
+
+### やったこと
+
+- `main` ブランチを作り、作業ブランチ `ccr-474121c0-tfyfbt` と同じ内容を push した
+- `.nojekyll` を追加（Jekyll の変換をせず、ファイルをそのまま配信する）
+- README の「公開」に、公開先 https://shinpoyo.com/swipe_deck/ を書いた（個人サイト shinpoyo.github.io に独自ドメイン shinpoyo.com が設定されているため、プロジェクトのページはこの URL になる）
+
+### この環境からできなかったこと
+
+- GitHub Pages を有効にする設定（API の `/pages` がこの環境からは使えない）。リポジトリの Settings → Pages で、Source を「Deploy from a branch」、Branch を `main` と `/ (root)` にして Save する
+

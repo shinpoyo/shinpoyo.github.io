@@ -40,7 +40,10 @@ JavaScript のモジュールを使っているので、`index.html` をファ�
 
 ### 公開（GitHub Pages）
 
-リポジトリの Settings → Pages で「Deploy from a branch」を選び、公開するブランチと `/ (root)` を指定します。ファイルはすべて相対パスなので、`https://<ユーザー名>.github.io/swipe_deck/` のようなサブパスでも動きます。
+`main` ブランチをそのまま公開します（Settings → Pages で「Deploy from a branch」、`main` と `/ (root)`）。公開先は https://shinpoyo.com/swipe_deck/ です。
+
+- ファイルはすべて相対パスなので、サブパスのままで動きます
+- `.nojekyll` を置いて、GitHub Pages の Jekyll による変換をしないようにしています
 
 ## テスト・調整用ツール
 
