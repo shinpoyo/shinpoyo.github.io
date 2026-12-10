@@ -771,6 +771,10 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     }
     const hc = e.target.closest('.card.hand');
     if (hc) {
+      if (lpFired) {
+        lpFired = false;
+        return;
+      }
       if (phase === 'over') return;
       select(hc.dataset.k);
       return;
@@ -801,15 +805,20 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
     if (hero && phase !== 'over') say(cpu.lines.start, 1600);
   });
 
-  // 手札を長押しで詳細
+  // 手札を長押しで詳細（そのあとの click では選ばない）
   let lpTimer = 0;
+  let lpFired = false;
   handRow.addEventListener('pointerdown', (e) => {
     const hc = e.target.closest('.card.hand');
     if (!hc) return;
     clearTimeout(lpTimer);
+    lpFired = false;
     lpTimer = setTimeout(() => {
       const c = P(0).hand.find((x) => x.k === hc.dataset.k);
-      if (c) showCardDetail(c.id, c.sup);
+      if (c) {
+        lpFired = true;
+        showCardDetail(c.id, c.sup);
+      }
     }, 520);
   });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) handRow.addEventListener(ev, () => clearTimeout(lpTimer));
@@ -857,7 +866,8 @@ export default function battleScreen(root, { cpu, deck, mode, stage }, app) {
         <p><b>ターン終了</b>を押すと、自分のユニットが<b>左から順に攻撃</b>します。正面に敵ユニットがいればそれを、いなければ相手を直接攻撃。反撃はありません。</p>
         <p>出したターンからすぐ攻撃できます。いるレーンに出すと入れかわります。</p>
         <p>${RULES.turnLimit} ターン（おたがいの合計）で決着しないときは、HP の多いほうの勝ちです。</p>
-      </div>`, { label: '対戦のルール' });
+      </div>
+      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '対戦のルール' });
   }
 
   const onResize = () => layoutHand();

@@ -421,7 +421,8 @@ export default function draftScreen(root, { run }, app) {
         <p>カードを<b>タップ</b>すると詳しい説明が見られます（選んだことにはなりません）。</p>
         <p>出会いは ${d.size} 枚、獲得は ${d.maxPicks} 枚まで。同じカードは ${RULES.maxCopies} 枚までしか出てきません。</p>
         <p>まちがえたら ${ICON.undo} で ${d.undos} 回までもどせます。</p>
-      </div>`, { label: '出会いのルール' });
+      </div>
+      <button class="btn primary wide" type="button" data-x>わかった</button>`, { label: '出会いのルール' });
   }
 
   // ------------------------------------------------------------ 操作
