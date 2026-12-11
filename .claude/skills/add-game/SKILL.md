@@ -1,26 +1,32 @@
 ---
 name: add-game
-description: 新しいゲームを shinpoyo.com に載せるとき（作品一覧への追加、紹介ページの作成）に使う。
+description: 新しいゲームを作り始めるとき、または作ったゲームを shinpoyo.com に載せるとき（_games への追加、書き出しの設定、作品一覧と紹介ページ）に使う。
 ---
 
-# 新しいゲームをサイトに載せる
+# 新しいゲームを載せる
 
-ゲーム本体は別リポジトリにある前提。ここではサイト側の作業だけをする。
+ゲームもサイトもこのリポジトリにある。リポジトリの設定を変える必要はない。
 
-## 先に確かめること
-- ゲームの id（URL の `/<id>/` になる。リポジトリ名と同じにする）
-- 配信のしかた：ゲームのリポジトリの GitHub Pages か、このリポジトリに `<id>/` フォルダでコピーを置くか。決まっていなければ shinji に聞く
-- 表示名、ジャンル、対応端末（スマホ・PC）、セーブの場所
+## 先に決めること
+- ゲームの id（英小文字と `_`。URL の `/<id>/` とフォルダ名になる。あとから変えない）
+- 表示名、ジャンル、対応端末（スマホ・PC）
 
 ## 手順
-1. `_data/site.json` の `works` に1件足す。既存の作品（例：`michiwo`）と同じ項目をそろえる：`id` `name` `show` `category` `status` `new_until`（2週間ほど先の日付） `catch` `description` `tags` `image` `alt` `play_url`（`/<id>/`） `play_label` `guide_label` `genre` `device` `save`
-2. `assets/img/<id>.jpg` に一覧用の画像を置く。Playwright でゲーム画面を撮って作ってよい
-3. `_src/NN-<id>.html` に紹介ページを作る。番号は作品ページの並び（`20`〜`49`）の空きを使う。既存の `_src/41-michiwo.html` をひな形にして、`path: works/<id>/` `game_url: <id>/` `genre:` を書く
-4. このリポジトリにコピーを置く場合は `<id>/` にゲームのファイルを置く
-5. 浅いクローンなら `git fetch --unshallow` してから `python3 _tools/build.py`
-6. Playwright で `/`・`/works/`・`/works/<id>/` をスマホ（390px）と PC（1280px）で開き、表示とコンソールエラーを確かめる
-7. 作業履歴 `docs/worklog/YYYY-MM-DD-add-<id>.md` を書き、プルリクエストを作る
+1. `_games/<id>/` を作り、ゲームのコードを置く
+2. `_games/<id>/game.json` を書く
+   - ビルドのないゲーム：`{"id": "<id>", "files": ["index.html", "style.css", "js"]}`（公開するものを全部並べる）
+   - ビルドするゲーム：`{"id": "<id>", "install": "npm ci", "test": "npm test", "build": "npm run build", "output": "dist"}`
+   - Vite を使うなら `base: './'` にする（`/<id>/` の下で動くように）
+3. `_games/<id>/CLAUDE.md` に、このゲームのこと（何のゲームか、つくり、コマンド）を書く。既存の `_games/michiwo/CLAUDE.md` を見本にする
+4. `python3 _tools/build_games.py --test <id>` で `<id>/` に書き出す
+5. 作品一覧に載せる
+   - `_data/site.json` の `works` に1件足す。既存の作品（例：`michiwo`）と同じ項目をそろえる：`id` `name` `show` `category` `status` `new_until`（2週間ほど先の日付） `catch` `description` `tags` `image` `alt` `play_url`（`/<id>/`） `play_label` `guide_label` `genre` `device` `save`
+   - `assets/img/<id>.jpg` に一覧用の画像を置く。Playwright でゲーム画面を撮って作ってよい
+   - `_src/NN-<id>.html` に紹介ページを作る。番号は作品ページの並び（`20`〜`49`）の空きを使う。`_src/41-michiwo.html` をひな形にして、`path: works/<id>/` `game_url: <id>/` `genre:` を書く
+6. 浅いクローンなら `git fetch --unshallow` してから `python3 _tools/build.py`
+7. `python3 -m http.server` で、`/<id>/`・`/`・`/works/`・`/works/<id>/` をスマホ（390px）と PC（1280px）で開き、表示とコンソールエラーを確かめる
+8. 作業履歴 `_games/<id>/docs/worklog/YYYY-MM-DD-内容.md` を書き、プルリクエストを作る。main に入れば、そのまま公開される
 
 ## 注意
-- ゲームのリポジトリで GitHub Pages を使う場合、Pages の有効化はクラウドからはできない。shinji に「Settings → Pages → Source」の手順を伝える
-- 同じ id のフォルダがこのリポジトリにもあると、ゲームのリポジトリ側の Pages が優先される。両方に置かない
+- まだ載せたくない試作は、5 を飛ばす（`/<id>/` で遊べるが一覧には出ない）か、`site.json` で `show: false` にする
+- `<id>/` は書き出し結果なので手で直さない

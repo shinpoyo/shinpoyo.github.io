@@ -1,0 +1,7 @@
+{
+  "id": "mao",
+  "install": "npm ci",
+  "test": "npm test",
+  "build": "npm run build",
+  "output": "dist"
+}

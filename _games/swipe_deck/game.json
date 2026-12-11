@@ -1,0 +1,5 @@
+{
+  "id": "swipe_deck",
+  "test": "npm test",
+  "files": ["index.html", "style.css", "js", "assets", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"]
+}

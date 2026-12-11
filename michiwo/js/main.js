@@ -1,6 +1,7 @@
 // ゲームの進行・入力・画面の切りかえ。駆け引きの中身は logic.js、絵は render.js、音は audio.js
-import { WORLD, ACTIONS, TYPES, LINES, FAIL_TEXT, FIRST_ORDER } from './data.js';
+import { WORLD, ACTIONS, TYPES, LINES, FAIL_TEXT, FIRST_ORDER, LEVELS, LEVEL_ORDER, MODES, MODE_ORDER, CROWD } from './data.js';
 import { Encounter, Run } from './logic.js';
+import { Crowd } from './crowd.js';
 import { Scene, drawPortrait } from './render.js';
 import { Sound } from './audio.js';
 
@@ -64,10 +65,14 @@ const coachEl = $('#coach');
 const actionsEl = $('#actions');
 const scoreEl = $('#score');
 const distEl = $('#cDist');
-const SCREENS = ['title', 'howto', 'practice', 'pause', 'result'];
+const SCREENS = ['title', 'modes', 'howto', 'practice', 'pause', 'result'];
 
-const settings = Object.assign({ sound: true, gauge: true }, store.get('settings', {}));
-let best = Number(store.get('best', 0)) || 0;
+const settings = Object.assign({ sound: true, gauge: true, level: 'normal', mode: 'ten' }, store.get('settings', {}));
+if (!LEVELS[settings.level]) settings.level = 'normal';
+if (!MODES[settings.mode]) settings.mode = 'ten';
+// ベスト得点は 遊び方 × 難易度 ごと（以前の 10 人勝負のベストは「10人勝負・ふつう」に引きつぐ）
+const bests = store.get('bests', null) || { 'ten-normal': Number(store.get('best', 0)) || 0 };
+const bestOf = (mode, level) => Number(bests[`${mode}-${level}`]) || 0;
 
 const scene = new Scene($('#cv'));
 const sound = new Sound();
@@ -78,6 +83,7 @@ const G = {
   paused: false,
   run: null,
   enc: null,
+  crowd: null, // 100人行列のときの行列（このとき enc は使わない）
   gap: 1.2,
   z: 0,
   gauge: settings.gauge,
@@ -102,8 +108,9 @@ function tick(h) {
   if (G.later.length) {
     const due = [];
     G.later = G.later.filter((l) => ((l.t -= h) > 0 ? true : (due.push(l), false)));
-    for (const l of due) if (!l.e || l.e === G.enc) l.fn();
+    for (const l of due) if (!l.e || l.e === G.enc || (G.crowd && l.e.crowd === G.crowd && !l.e.done)) l.fn();
   }
+  if (G.crowd) return crowdTick(h);
   const e = G.enc;
   if (!e) {
     G.z += WORLD.playerSpeed * h;
@@ -122,6 +129,17 @@ function tick(h) {
   if (e.done && G.enc === e) {
     G.enc = null;
     G.gap = G.mode === 'demo' ? 1.2 : 0.5;
+  }
+}
+
+// 100人行列の 1 コマ
+function crowdTick(h) {
+  const c = G.crowd;
+  c.step(h);
+  G.z += c.playerV * h;
+  if (c.events.length) {
+    const evs = c.events.splice(0);
+    for (const ev of evs) onCrowdEvent(ev, c);
   }
 }
 
@@ -149,57 +167,70 @@ function botStep(e) {
   if (b && b.length && e.canAct() && e.d <= b[0].d) e.doAction(b.shift().id);
 }
 
+// 効果音（100人行列では同じ音が重なりすぎないように間引く）
+const sfxAt = {};
+function sfx(name) {
+  const now = performance.now();
+  if (G.crowd && now - (sfxAt[name] || 0) < 110) return;
+  sfxAt[name] = now;
+  sound.play(name);
+}
+
 function onEvent(ev, e) {
   const L = LINES[e.type];
   const play = G.mode === 'play';
-  const sfx = (n) => play && sound.play(n);
+  const crowd = !!G.crowd;
+  const se = (n) => play && sfx(n);
   switch (ev.type) {
     case 'act':
-      sfx(ev.id);
+      se(ev.id);
       break;
     case 'react': {
-      scene.say(pick(ev.kind === 'copied' ? L.copied : L.react[ev.id]), e.type === 'mimic' ? 'think' : 'say');
-      scene.setExpr(REACT_EXPR[e.type][ev.kind] || 'surprised', 1.3);
+      // 行列では、遠くの人は黙って反応する（吹き出しは近い人だけ）
+      if (!crowd || e.d < 7) scene.say(e, pick(ev.kind === 'copied' ? L.copied : L.react[ev.id]), e.type === 'mimic' ? 'think' : 'say');
+      scene.setExpr(e, REACT_EXPR[e.type][ev.kind] || 'surprised', 1.3);
       const p = POP[ev.kind];
-      if (p) scene.popText(p[0], p[1]);
-      sfx(ev.kind === 'bad' ? 'bad' : 'react');
+      if (p && (!crowd || ev.kind === 'bad')) scene.popText(e, p[0], p[1], crowd ? 14 : 17);
+      se(ev.kind === 'bad' ? 'bad' : 'react');
       break;
     }
     case 'notice':
-      scene.say(pick(L.notice[ev.id]));
-      scene.setExpr('surprised', 1.2);
-      scene.popText('気づいた！', '#2f8fe0');
-      sfx('notice');
+      scene.say(e, pick(L.notice[ev.id] || L.notice.look)); // 行列では見た目の行動でも気づく
+      scene.setExpr(e, 'surprised', 1.2);
+      if (!crowd) scene.popText(e, '気づいた！', '#2f8fe0');
+      se('notice');
       break;
     case 'ignored':
-      scene.say(pick(L.ignored), 'think', 1.4);
-      scene.popText('見てない', '#6f7a8a');
+      if (!crowd) {
+        scene.say(e, pick(L.ignored), 'think', 1.4);
+        scene.popText(e, '見てない', '#6f7a8a');
+      }
       break;
     case 'unnotice':
-      scene.say(pick(L.unnotice), 'think', 1.4);
+      if (!crowd) scene.say(e, pick(L.unnotice), 'think', 1.4);
       break;
     case 'copy':
-      if (L.copy && e.type !== 'mimic') scene.say(pick(L.copy), 'say', 1.2);
+      if (L.copy && e.type !== 'mimic' && (!crowd || e.d < 7)) scene.say(e, pick(L.copy), 'say', 1.2);
       break;
     case 'hype':
-      later(0.5, e, () => scene.say(pick(L.hype), 'say', 1.5));
-      scene.popText('アガってる！', '#ff8a2a');
+      later(0.5, e, () => scene.say(e, pick(L.hype), 'say', 1.5));
+      scene.popText(e, 'アガってる！', '#ff8a2a', crowd ? 14 : 17);
       break;
     case 'provoke':
-      scene.setExpr('angry', 1.8);
+      scene.setExpr(e, 'angry', 1.8);
       break;
     case 'freeze':
-      later(0.4, e, () => scene.say(pick(L.freeze), 'think', 1.0));
-      sfx('freeze');
+      later(0.4, e, () => scene.say(e, pick(L.freeze), 'think', 1.0));
+      se('freeze');
       break;
     case 'think':
-      scene.say(pick(L['think' + ev.level]), 'think', 1.7);
-      sfx('think');
+      if (!crowd || e.d < 9) scene.say(e, pick(L['think' + ev.level]), 'think', 1.7);
+      if (!crowd) se('think');
       break;
     case 'dodge':
-      scene.say(pick(L.dodge), 'say', 1.4);
-      sfx('dodge');
-      if (play && e.d < WORLD.edgeD && !reduceMotion.matches) G.slow = 0.6;
+      if (!crowd || e.d < 6) scene.say(e, pick(L.dodge), 'say', 1.4);
+      se('dodge');
+      if (play && !crowd && e.d < WORLD.edgeD && !reduceMotion.matches) G.slow = 0.6;
       break;
     case 'success':
     case 'fail':
@@ -208,13 +239,52 @@ function onEvent(ev, e) {
   }
 }
 
+// 100人行列：行列全体の出来事と、1 人ずつの出来事
+function onCrowdEvent(ev, c) {
+  if (ev.type === 'act') return sfx(ev.id);
+  if (ev.type === 'actEnd') return;
+  if (ev.type === 'group') {
+    scene.banner(`${ev.k}人まとめて！`, ev.k >= 4 ? '#ff5fa2' : '#ff8a2a');
+    sfx('edge');
+    return;
+  }
+  if (ev.type === 'comboBreak') {
+    scene.banner(`${ev.combo}れんぞく ストップ…`, '#6f7a8a');
+    return;
+  }
+  if (ev.w) onEvent(ev, ev.w);
+}
+
 function onResult(e, ok) {
   const L = LINES[e.type];
   const play = G.mode === 'play';
+  const crowd = G.crowd;
+  if (crowd) {
+    // 行列：1 人ずつの小窓は出さず、その人の横に点数を出す
+    if (ok) {
+      later(0.5, e, () => e.d > -2 && scene.say(e, pick(L.pass), 'think', 1.2));
+      scene.popText(e, `+${e.points}`, '#ff8a2a', 15);
+      crowd._comboAt = scene.t;
+      if (play) sfx('success');
+    } else {
+      scene.say(e, pick(L[e.failType]), 'say', 1.3);
+      scene.stars(e, reduceMotion.matches ? 0 : 0.15);
+      if (play) {
+        sfx('bump');
+        if (!reduceMotion.matches) navigator.vibrate?.(30);
+      }
+    }
+    updateHud();
+    if (crowd.over && !crowd._ending) {
+      crowd._ending = true;
+      later(2.2, null, () => G.crowd === crowd && finishRun());
+    }
+    return;
+  }
   hideCard();
   if (ok) {
     scene.burst('player', 16);
-    later(0.8, e, () => scene.say(pick(L.pass), 'think', 1.6));
+    later(0.8, e, () => scene.say(e, pick(L.pass), 'think', 1.6));
     if (play) {
       const edge = e.bonuses.some((b) => b.id === 'edge');
       sound.play('success');
@@ -223,11 +293,10 @@ function onResult(e, ok) {
       showToast(`<p class="head">${edge ? 'ギリギリ成功！' : '成功！'}</p><ul>${rows}</ul><p class="total">+${e.points}</p>`, 'ok', 2.3);
     }
   } else {
-    scene.say(pick(L[e.failType]), 'say', 1.7);
+    scene.say(e, pick(L[e.failType]), 'say', 1.7);
     if (e.failType !== 'yield') {
-      scene.stars();
-      if (!play || reduceMotion.matches) scene.shake = 0;
-      else navigator.vibrate?.(60);
+      scene.stars(e, play && !reduceMotion.matches ? 0.35 : 0);
+      if (play && !reduceMotion.matches) navigator.vibrate?.(60);
     }
     if (play) {
       sound.play(e.failType === 'yield' ? 'yield' : 'bump');
@@ -250,9 +319,16 @@ function hideScreens() {
   for (const s of SCREENS) $('#' + s).hidden = true;
 }
 
-function startRun(practice = null) {
+// mode：'ten' / 'endless' / 'crowd'。practice に相手の id を渡すと練習
+function startRun({ mode = settings.mode, practice = null } = {}) {
   sound.unlock();
-  enterPlay(new Run({ practice }));
+  const level = settings.level;
+  if (!practice && settings.mode !== mode) {
+    settings.mode = mode;
+    store.set('settings', settings);
+  }
+  G.last = { mode, practice };
+  enterPlay(mode === 'crowd' && !practice ? new Crowd({ level }) : new Run({ mode, level, practice }));
   sound.startBgm();
 }
 
@@ -261,6 +337,7 @@ function enterPlay(run) {
   G.mode = 'play';
   G.paused = false;
   G.run = run;
+  G.crowd = run instanceof Crowd ? run : null;
   G.enc = null;
   G.gap = 0.9;
   G.later = [];
@@ -278,40 +355,88 @@ function enterPlay(run) {
   measure();
 }
 
+const modeLabel = (r) => `${MODES[r.mode].label}（${LEVELS[r.level].label}）`;
+
+// 結果を X にポストする文面
+const SHARE_URL = 'https://shinpoyo.com/michiwo/';
+function shareUrl(r, newBest) {
+  const lines = [`「ゆずれ ～歩道の覇王に俺はなる～」${modeLabel(r)}`];
+  const rank = `称号「${r.rank().title}」 ${r.score.toLocaleString()}点${newBest ? '（ベスト更新！）' : ''}`;
+  if (r.mode === 'crowd') {
+    // 10 人ぶんを 1 マスにして、何割に譲らせたかを並べる
+    const n = Math.round((r.wins / r.count) * 10);
+    lines.push(`${r.count}人中 ${r.wins}人に道を譲らせた！`, `最大${r.maxCombo}れんぞく・最大${r.maxGroup}人まとめて`, rank, '🟩'.repeat(n) + '⬜'.repeat(10 - n));
+  } else if (r.mode === 'endless') {
+    lines.push(`${r.wins}人に道を譲らせた！（最高速 ×${r.topPace.toFixed(1)}）`, rank);
+  } else {
+    // 10 人分を 🟩 成功／🟥 失敗／⬜ 会えなかった で並べる
+    const marks = Array.from({ length: r.count }, (_, i) => {
+      const h = r.history[i];
+      return !h ? '⬜' : h.result === 'success' ? '🟩' : '🟥';
+    }).join('');
+    lines.push(rank, resultSub(r), marks);
+  }
+  lines.push('', '#ゆずれ');
+  return `https://x.com/intent/post?text=${encodeURIComponent(lines.join('\n'))}&url=${encodeURIComponent(SHARE_URL)}`;
+}
+
+function resultSub(r) {
+  if (r.mode === 'crowd') return `${r.count}人中 ${r.wins}人に道を譲らせた`;
+  if (r.mode === 'endless') return `${r.wins}人に道を譲らせた（最高速 ×${r.topPace.toFixed(1)}）`;
+  return r.lives > 0 ? `${r.count}人中 ${r.wins}人に道を譲らせた` : `${r.index}人目でプライドが尽きた…`;
+}
+
 function finishRun() {
   if (G.mode !== 'play') return;
   const r = G.run;
   G.mode = 'over';
   G.paused = false;
-  const newBest = r.score > best;
+  const key = `${r.mode}-${r.level}`;
+  const prev = bestOf(r.mode, r.level);
+  const newBest = r.score > prev && r.score > 0;
   if (newBest) {
-    best = r.score;
-    store.set('best', best);
+    bests[key] = r.score;
+    store.set('bests', bests);
   }
+  const best = Math.max(prev, r.score);
+  $('#rHead').textContent = `結果｜${modeLabel(r)}`;
   $('#rTitle').textContent = r.rank().title;
   $('#rScore').textContent = r.score.toLocaleString();
-  $('#rSub').textContent = r.lives > 0 ? `${r.count}人中 ${r.wins}人に道を譲らせた` : `${r.index}人目でプライドが尽きた…`;
-  $('#rBest').textContent = newBest && r.score > 0 ? 'ベスト更新！' : best > 0 ? `ベスト ${best.toLocaleString()}点` : '';
-  $('#rList').innerHTML = r.history
-    .map((h, i) => {
-      const ok = h.result === 'success';
-      const what = ok ? h.bonuses.filter((b) => b !== '成功').join('・') || '成功' : FAIL_SHORT[h.failType];
-      return `<li class="${ok ? 'ok' : 'ng'}"><span class="n">${i + 1}</span><span>${TYPES[h.type].name}<span class="what">${what}</span></span><b>${ok ? '+' + h.points : '×'}</b></li>`;
-    })
-    .join('');
+  $('#rSub').textContent = resultSub(r);
+  $('#rBest').textContent = newBest ? 'ベスト更新！' : best > 0 ? `ベスト ${best.toLocaleString()}点` : '';
+  const row = (cls, n, name, what, b) => `<li class="${cls}"><span class="n">${n}</span><span>${name}<span class="what">${what}</span></span><b>${b}</b></li>`;
+  if (r.mode === 'crowd') {
+    const f = r.fails;
+    $('#rList').innerHTML = [
+      row('ok', '◎', '道を譲らせた', `${r.count}人中`, `${r.wins}人`),
+      row('ok', '連', 'いちばん長いれんぞく', '失敗せずに続けて', `${r.maxCombo}人`),
+      row('ok', '束', 'いちばん多くまとめた', '1 回の行動で', `${r.maxGroup}人`),
+      row('ng', '×', 'ぶつかった', `肩が当たった ${f.brush || 0}人をふくむ`, `${(f.bump || 0) + (f.brush || 0)}人`),
+    ].join('');
+  } else {
+    $('#rList').innerHTML = r.history
+      .map((h, i) => {
+        const ok = h.result === 'success';
+        const what = ok ? h.bonuses.filter((b) => b !== '成功').join('・') || '成功' : FAIL_SHORT[h.failType];
+        return row(ok ? 'ok' : 'ng', i + 1, TYPES[h.type].name, what, ok ? '+' + h.points : '×');
+      })
+      .join('');
+  }
+  $('#shareBtn').href = shareUrl(r, newBest);
   hud.hidden = true;
   actionsEl.hidden = true;
   hideCard();
   hideToast();
   showScreen('result');
   sound.stopBgm();
-  sound.play(r.lives > 0 ? 'clear' : 'over');
+  sound.play(r.mode === 'crowd' ? (r.wins >= 55 ? 'clear' : 'over') : r.mode === 'endless' || r.lives > 0 ? 'clear' : 'over');
 }
 
 function toTitle() {
   G.mode = 'demo';
   G.paused = false;
   G.run = null;
+  G.crowd = null;
   G.enc = null;
   G.gap = 1.0;
   G.later = [];
@@ -352,14 +477,18 @@ function updateHud() {
   const r = G.run;
   if (!r) return;
   const pr = $('#pride');
-  pr.hidden = !!r.practice;
-  if (!r.practice && ui.lives !== r.lives) {
+  const hearts = !r.practice && r.mode !== 'crowd';
+  pr.hidden = !hearts;
+  if (hearts && ui.lives !== r.lives) {
     const lost = ui.lives > r.lives ? r.lives : -1;
     pr.innerHTML = Array.from({ length: r.maxLives }, (_, i) => HEART(i < r.lives ? 'on' : i === lost ? 'off lost' : 'off')).join('');
     pr.setAttribute('aria-label', `プライド のこり ${r.lives}`);
     ui.lives = r.lives;
   }
-  const prog = r.practice ? `練習 ${r.wins}勝 ${r.index - r.wins}敗` : `のこり ${Math.max(0, r.count - r.index)}人`;
+  let prog;
+  if (r.practice) prog = `練習 ${r.wins}勝 ${r.index - r.wins}敗`;
+  else if (r.mode === 'endless') prog = `${r.index + 1}人目 ×${r.pace.toFixed(1)}`;
+  else prog = `のこり ${Math.max(0, r.count - r.index)}人`;
   if (prog !== ui.prog) {
     $('#prog').textContent = prog;
     ui.prog = prog;
@@ -421,14 +550,16 @@ function measure() {
 
 function updateFrameUi(dt) {
   const e = G.enc;
-  // 行動ボタン
-  const live = G.mode === 'play' && !G.paused && e && !e.result;
+  const c = G.crowd;
+  // 行動ボタン（100人行列では行列に、ほかは目の前の 1 人に）
+  const who = c || e;
+  const live = G.mode === 'play' && !G.paused && !!who && (c ? !c.over : !e.result);
   for (const b of ui.btn) {
-    const doing = !!(live && e.act && e.act.id === b.id);
-    const dis = !(live && e.canAct());
+    const doing = !!(live && who.act && who.act.id === b.id);
+    const dis = !(live && who.canAct());
     if (dis !== b.dis) b.el.disabled = b.dis = dis;
     if (doing !== b.doing) b.el.classList.toggle('doing', (b.doing = doing));
-    const p = doing ? Math.round((e.act.t / e.act.dur) * 40) / 40 : 0;
+    const p = doing ? Math.round((who.act.t / who.act.dur) * 40) / 40 : 0;
     if (p !== b.p) b.el.style.setProperty('--p', (b.p = p));
   }
   // 相手カード
@@ -444,12 +575,23 @@ function updateFrameUi(dt) {
     scoreEl.textContent = Math.round(ui.shown).toLocaleString();
   }
   // はじめての人への案内
-  const c = !!(live && !coached);
-  if (c !== ui.coach) coachEl.hidden = !(ui.coach = c);
+  const co = !!(live && !coached);
+  if (co !== ui.coach) coachEl.hidden = !(ui.coach = co);
 }
 
 function renderBest() {
-  $('#best').textContent = best > 0 ? `ベスト ${best.toLocaleString()}点` : '';
+  const b = bestOf(settings.mode, settings.level);
+  $('#best').textContent = b > 0 ? `ベスト ${MODES[settings.mode].label}（${LEVELS[settings.level].label}） ${b.toLocaleString()}点` : '';
+}
+
+// あそぶ画面：難易度と遊び方
+function renderModes() {
+  for (const b of $$('#levelRow button')) b.setAttribute('aria-pressed', String(b.dataset.level === settings.level));
+  $('#levelDesc').textContent = LEVELS[settings.level].desc;
+  for (const b of $$('#modeList button')) {
+    const v = bestOf(b.dataset.mode, settings.level);
+    b.querySelector('.mb').textContent = v > 0 ? `ベスト ${v.toLocaleString()}点` : '';
+  }
 }
 
 function renderToggles() {
@@ -464,9 +606,9 @@ function renderToggles() {
 // ---------- 入力 ----------
 function doAct(id) {
   sound.unlock();
-  const e = G.enc;
-  if (G.mode !== 'play' || G.paused || !e) return;
-  if (e.doAction(id)) coached = true;
+  const who = G.crowd || G.enc;
+  if (G.mode !== 'play' || G.paused || !who) return;
+  if (who.doAction(id)) coached = true;
 }
 
 function buildUi() {
@@ -503,10 +645,31 @@ function buildUi() {
     .join('');
   tl.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-type]');
-    if (b) startRun(b.dataset.type);
+    if (b) startRun({ practice: b.dataset.type });
   });
 
-  $('#startBtn').addEventListener('click', () => startRun(null));
+  // あそぶ画面
+  $('#levelRow').innerHTML = LEVEL_ORDER.map((id) => `<button type="button" data-level="${id}" aria-pressed="false">${LEVELS[id].label}</button>`).join('');
+  $('#modeList').innerHTML = MODE_ORDER.map((id) => MODES[id])
+    .map((M) => `<li><button type="button" class="mode" data-mode="${M.id}"><b>${M.label}</b><small>${M.desc}</small><span class="mb"></span></button></li>`)
+    .join('');
+  $('#levelRow').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-level]');
+    if (!b) return;
+    settings.level = b.dataset.level;
+    store.set('settings', settings);
+    renderModes();
+    renderBest();
+  });
+  $('#modeList').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-mode]');
+    if (b) startRun({ mode: b.dataset.mode });
+  });
+  $('#startBtn').addEventListener('click', () => {
+    G.back = 'title';
+    renderModes();
+    showScreen('modes');
+  });
   $('#practiceBtn').addEventListener('click', () => openPractice('title'));
   $('#howBtn').addEventListener('click', () => {
     G.back = 'title';
@@ -515,10 +678,10 @@ function buildUi() {
   for (const b of $$('[data-close]')) b.addEventListener('click', () => showScreen(G.back));
   $('#pauseBtn').addEventListener('click', pause);
   $('#resumeBtn').addEventListener('click', resume);
-  $('#retryBtn').addEventListener('click', () => startRun(G.run ? G.run.practice : null));
+  $('#retryBtn').addEventListener('click', () => startRun(G.last));
   $('#changeBtn').addEventListener('click', () => openPractice('pause'));
   $('#quitBtn').addEventListener('click', toTitle);
-  $('#againBtn').addEventListener('click', () => startRun(null));
+  $('#againBtn').addEventListener('click', () => startRun(G.last));
   $('#homeBtn').addEventListener('click', toTitle);
 
   for (const b of $$('.tgl')) {
@@ -555,7 +718,7 @@ function buildUi() {
     }
     const k = ev.key.toLowerCase();
     if (k !== 'escape' && k !== 'p') return;
-    if (k === 'escape' && (!$('#howto').hidden || !$('#practice').hidden)) showScreen(G.back);
+    if (k === 'escape' && (!$('#howto').hidden || !$('#practice').hidden || !$('#modes').hidden)) showScreen(G.back);
     else if (G.mode === 'play' && !G.paused) pause();
     else if (G.mode === 'play' && !$('#pause').hidden) resume();
   });
@@ -615,6 +778,7 @@ function start(data) {
   const saved = data && data.run;
   if (saved && Array.isArray(saved.order)) {
     try {
+      G.last = { mode: saved.mode || 'ten', practice: null };
       enterPlay(Run.from(saved));
       pause();
     } catch {
@@ -627,6 +791,6 @@ function start(data) {
 // 動作確認用：URL に ?debug をつけると、中身をのぞける
 if (/[?&]debug\b/.test(location.search)) window.__michiwo = { G, scene, sound };
 
-window.claude?.hot?.snapshot?.(() => ({ run: G.mode === 'play' && G.run && !G.run.practice ? G.run.toJSON() : null }));
+window.claude?.hot?.snapshot?.(() => ({ run: G.mode === 'play' && G.run && !G.crowd && !G.run.practice ? G.run.toJSON() : null }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(start);
 else start(window.claude?.hot?.data ?? {});

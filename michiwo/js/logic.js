@@ -1,5 +1,5 @@
 // すれ違い 1 回分の駆け引き（Encounter）と、10 人勝負の進み方（Run）。画面には依存しない
-import { WORLD, SCORE, ACTIONS, TYPES, FIRST_AVOID, RANKS, RANK_OVER } from './data.js';
+import { WORLD, SCORE, ACTIONS, TYPES, FIRST_AVOID, RANKS, RANK_OVER, LEVELS, ENDLESS, ENDLESS_RANKS, CROWD } from './data.js';
 
 export const ACT = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -14,14 +14,18 @@ export function makeRng(seed) {
 export const reach = (d) => clamp(1.45 - d / 14, 0.3, 1.25);
 
 export class Encounter {
-  constructor(type, { rng = Math.random, diff = 0 } = {}) {
+  // diff：10 人勝負の後半の手ごわさ（0〜1）
+  // pace：歩く速さの倍率（難易度・エンドレス） / needMul：ゆずり度の満タンの倍率
+  constructor(type, { rng = Math.random, diff = 0, pace = 1, needMul = 1 } = {}) {
     const T = TYPES[type];
     const j = (a) => 1 + (rng() * 2 - 1) * a;
     this.T = T;
     this.type = type;
     this.rng = rng;
-    this.speed = T.speed * j(0.05) * (1 + 0.08 * diff);
-    this.need = 100 * j(0.06) * (1 + 0.2 * diff); // ゆずり度がこれに届くと、避けると決める
+    this.speed = T.speed * j(0.05) * (1 + 0.08 * diff) * pace;
+    this.need = 100 * j(0.06) * (1 + 0.2 * diff) * needMul; // ゆずり度がこれに届くと、避けると決める
+    // 速く来るほど、近づく間に無言の圧がたまる時間が短い。そのぶん速くたまる
+    this.silentK = (WORLD.playerSpeed + this.speed) / (WORLD.playerSpeed + T.speed);
     this.react = Math.max(0.06, T.react * j(0.2));
     this.d = WORLD.spawnD; // 相手との距離
     this.x = (rng() * 2 - 1) * 0.08; // 相手の横の位置（0 が自分の進路）
@@ -39,7 +43,8 @@ export class Encounter {
     this.dodging = false;
     this.dodgeD = null; // 避け始めた距離
     this.side = 0;
-    this.dodgeSpeed = T.dodgeSpeed;
+    this.paceK = 1 + (pace - 1) * 0.5; // 速く歩く人は、横へ動くのも速い
+    this.dodgeSpeed = T.dodgeSpeed * this.paceK;
     this.mag = T.dodgeMag;
     this.freezeT = 0;
     this.froze = false;
@@ -64,13 +69,21 @@ export class Encounter {
     this.npcAct = null; // 相手が今している動き（マネ・踊り返し）
     this.hyped = false;
     this.triggerVariety = 0;
+    this.crowd = null; // 100人行列のときは、その行列（自分の行動・速さは行列が持つ）
+    this.cap = Infinity; // 前の人に追いついたら、これより速く歩けない
+    this.nv = 0;
   }
 
   get ratio() {
     return clamp(this.pressure / this.need, 0, 1);
   }
   get playerR() {
+    if (this.crowd) return this.crowd.playerR;
     return this.act && ACT[this.act.id].wide ? WORLD.armsR : WORLD.bodyR;
+  }
+  // 自分が何か行動しているか（行列では、ほかの人に向けた行動も含む）
+  get playerBusy() {
+    return this.crowd ? !!this.crowd.act : !!this.act;
   }
   canAct() {
     return !this.result && !this.act;
@@ -83,9 +96,10 @@ export class Encounter {
     if (!this.canAct() || !ACT[id]) return false;
     const A = ACT[id];
     const n = this.uses[id] || 0;
-    this.uses[id] = n + 1;
+    // 行列では、遠くから見ただけでは慣れない（近くで見せられたときだけ数える）
+    if (!this.crowd || this.d < CROWD.habitD) this.uses[id] = n + 1;
     const variety = [...this.usedIds].filter((x) => x !== id).length; // これより前に使った、ちがう行動の数
-    this.act = { id, t: 0, dur: A.dur, hab: 0.55 ** n, first: true, noticeMult: null, prev: this.lastAct, variety };
+    this.act = { id, t: 0, dur: A.dur, hab: 0.55 ** n, first: true, noticeMult: null, prev: this.lastAct, variety, seq: this.crowd ? this.crowd.seq : 0 };
     this.lastAct = id;
     this.usedIds.add(id);
     const c = this.T.copies;
@@ -114,15 +128,16 @@ export class Encounter {
       if (this.block > 0) this.block -= dt;
       if (T.phone && !this.distracted && !this.committed) {
         this.attention -= dt;
-        if (this.attention <= 0 && !this.act) {
+        if (this.attention <= 0 && !this.playerBusy) {
           this.distracted = true;
           this.emit('unnotice');
         }
       }
       if (T.silent && !this.committed) {
-        if (!this.act && this.block <= 0) {
+        // 行列では、自分に届いた行動だけが圧を止める（遠くでほかの人に向けた行動は気にしない）
+        if (!(this.crowd ? this.act : this.playerBusy) && this.block <= 0) {
           const c = clamp((T.silent.far - this.d) / (T.silent.far - T.silent.near), 0, 1);
-          this.pressure += T.silent.rate * (this.need / 100) * c * dt; // 難しくなっても、待てば同じ距離で効く
+          this.pressure += T.silent.rate * (this.need / 100) * this.silentK * c * dt; // 難しくなっても、待てば同じ距離で効く
           if (this.pressure >= this.need) this.commit('silent');
         }
         const r = this.ratio;
@@ -138,7 +153,7 @@ export class Encounter {
         this.freezeT -= dt;
         if (this.freezeT <= 0) {
           this.commitT = 0;
-          this.dodgeSpeed = T.dodgeSpeed * 1.3;
+          this.dodgeSpeed = T.dodgeSpeed * this.paceK * 1.3;
           this.mag = Math.max(this.mag, 1.55);
           this.emit('unfreeze');
         }
@@ -156,7 +171,22 @@ export class Encounter {
     // 前後の動き
     let pv = WORLD.playerSpeed;
     let nv = this.freezeT > 0 ? 0 : this.speed;
-    if (this.result) {
+    if (this.crowd) {
+      // 行列：自分は止まらない。ぶつかった人は横へよけて、そのまま通り過ぎる
+      pv = this.crowd.playerV;
+      if (this.result) {
+        this.post += dt;
+        if (this.result === 'fail') {
+          if (!this.dodging) {
+            this.dodging = true;
+            this.dodgeSpeed = 3.2;
+            this.tx = (this.side || 1) * 1.15;
+          }
+          nv = this.speed * 0.7;
+        }
+      }
+      nv = Math.min(nv, this.cap);
+    } else if (this.result) {
       this.post += dt;
       if (this.failType === 'bump' || this.failType === 'brush') {
         if (this.post < 0.3) {
@@ -176,6 +206,7 @@ export class Encounter {
       }
     }
     this.playerV = pv;
+    this.nv = nv;
     this.d -= (pv + nv) * dt;
 
     // 横の動き
@@ -186,7 +217,7 @@ export class Encounter {
 
     if (!this.result) {
       // 動く気配のない相手が目の前まで来たら、思わず譲ってしまう
-      if (this.d <= WORLD.yieldD && !this.committed && this.aware && !this.distracted && this.freezeT <= 0) this.fail('yield');
+      if (!this.crowd && this.d <= WORLD.yieldD && !this.committed && this.aware && !this.distracted && this.freezeT <= 0) this.fail('yield');
       else if (this.d <= WORLD.contactD) this.resolve();
     }
     if (this.result && this.d < WORLD.doneD) this.done = true;
@@ -214,13 +245,13 @@ export class Encounter {
     let m = T.mult[A.id];
     if (T.phone) {
       if (this.distracted) {
-        if (A.kind !== 'sound') {
+        if (A.kind !== 'sound' && !this.crowd) {
           if (first) this.emit('ignored', { id: A.id });
           return;
         }
         this.distracted = false;
         this.soundNotice = true;
-        a.noticeMult = T.phone.sound[A.id];
+        a.noticeMult = T.phone.sound[A.id] ?? CROWD.look; // 行列では、見た目の行動も目の端に入る
         if (first) this.emit('notice', { id: A.id });
       }
       if (a.noticeMult != null) m = a.noticeMult;
@@ -248,7 +279,7 @@ export class Encounter {
         this.emit('freeze');
       }
     }
-    if (m < 0 && T.silent) this.block = Math.max(this.block, a.dur - a.t + T.silent.block);
+    if (m < 0 && T.silent) this.block = Math.max(this.block, a.dur - a.t + (this.crowd ? CROWD.toughBlock : T.silent.block));
     this.pressure = Math.max(0, this.pressure + A.power * m * reach(this.d) * a.hab * frac);
     if (!this.committed && this.pressure >= this.need) this.commit(A.id);
   }
@@ -267,7 +298,8 @@ export class Encounter {
     this.committed = true;
     this.trigger = trigger;
     this.triggerVariety = this.act ? this.act.variety : 0;
-    this.commitT = this.react;
+    this.groupSeq = A && this.act ? this.act.seq : null; // 行列：どの行動で避けると決めたか
+    this.commitT = this.react * (this.crowd ? CROWD.react : 1);
     let mag = T.dodgeMag;
     if (A && A.startle && !T.silent) mag *= 1.45; // びっくりして大きく避ける
     if ((A && A.wide) || (this.act && ACT[this.act.id].wide)) mag = Math.max(mag, T.wideMag || 1.32);
@@ -277,6 +309,7 @@ export class Encounter {
 
   startDodge() {
     this.dodging = true;
+    if (this.crowd) this.dodgeSpeed *= CROWD.dodge;
     this.dodgeD = this.d;
     this.side = Math.abs(this.x) > 0.04 ? Math.sign(this.x) : this.rng() < 0.5 ? -1 : 1;
     this.tx = this.side * this.mag;
@@ -284,7 +317,7 @@ export class Encounter {
   }
 
   resolve() {
-    const clear = this.playerR + this.T.r;
+    const clear = (this.playerR + this.T.r) * (this.crowd ? CROWD.clear : 1);
     if (Math.abs(this.x) >= clear - 0.02) this.succeed();
     else this.fail(this.dodging && this.freezeT <= 0 && !this.distracted ? 'brush' : 'bump');
   }
@@ -326,27 +359,49 @@ export class Encounter {
   }
 }
 
-// 10 人勝負（practice を渡すと、その相手だけが出続ける練習）
+// 10 人勝負・エンドレス・練習の進み方
+//   mode：'ten'（10 人勝負）/ 'endless'（どんどん速くなる）/ 'practice'（practice の相手だけが出続ける）
 export class Run {
-  constructor({ seed = Date.now(), count = 10, lives = 3, practice = null } = {}) {
+  constructor({ seed = Date.now(), mode = 'ten', level = 'normal', count = 10, lives = 3, practice = null } = {}) {
     this.seed = Math.floor(seed) % 2147483647 || 1;
     this.rng = makeRng(this.seed);
+    this.mode = practice ? 'practice' : mode;
+    this.level = LEVELS[level] ? level : 'normal';
     this.practice = practice;
-    this.count = practice ? Infinity : count;
+    this.count = this.mode === 'ten' ? count : Infinity;
     this.maxLives = lives;
     this.lives = practice ? Infinity : lives;
     this.index = 0;
     this.score = 0;
     this.wins = 0;
     this.history = [];
-    this.order = practice ? [] : buildOrder(this.rng, count);
+    this.topPace = 0;
+    this.order = [];
+    this.bag = [];
+  }
+  get lv() {
+    return LEVELS[this.level];
+  }
+  // いまの（次に来る人の）速さと、ゆずり度の倍率
+  get pace() {
+    const lv = this.lv;
+    if (this.mode !== 'endless') return lv.pace;
+    return Math.min(ENDLESS.paceMax, lv.pace * (1 + ENDLESS.paceStep * this.index));
+  }
+  get needMul() {
+    const lv = this.lv;
+    if (this.mode !== 'endless') return lv.need;
+    return Math.min(Math.max(lv.need, ENDLESS.needMax), lv.need * (1 + ENDLESS.needStep * this.index)); // どの難易度でも ×1.2 まで（それ以上は勝てない相手が出る）
   }
   nextType() {
-    return this.practice || this.order[this.index];
+    if (this.practice) return this.practice;
+    while (this.order.length <= this.index) nextFromBag(this, this.rng);
+    return this.order[this.index];
   }
   spawn() {
-    const diff = this.practice ? 0 : clamp((this.index - 4) / 5, 0, 1);
-    return new Encounter(this.nextType(), { rng: this.rng, diff });
+    const diff = this.mode === 'ten' ? clamp((this.index - 4) / 5, 0, 1) : 0;
+    this.topPace = Math.max(this.topPace, this.pace);
+    return new Encounter(this.nextType(), { rng: this.rng, diff, pace: this.pace, needMul: this.needMul });
   }
   record(enc) {
     this.index++;
@@ -360,39 +415,36 @@ export class Run {
     return this.lives <= 0 || this.index >= this.count;
   }
   rank() {
+    if (this.mode === 'endless') return ENDLESS_RANKS.find((r) => this.wins >= r.min);
     if (this.lives <= 0) return RANK_OVER;
     return RANKS.find((r) => this.score >= r.min);
   }
   toJSON() {
-    return { seed: this.seed, index: this.index, lives: this.lives, score: this.score, wins: this.wins, history: this.history, order: this.order };
+    const { seed, mode, level, index, lives, score, wins, history, order, topPace } = this;
+    return { seed, mode, level, index, lives, score, wins, history, order, topPace };
   }
   static from(o) {
-    const r = new Run({ seed: o.seed + o.index * 7919 });
-    Object.assign(r, { index: o.index, lives: o.lives, score: o.score, wins: o.wins, history: o.history, order: o.order });
+    const r = new Run({ seed: o.seed + o.index * 7919, mode: o.mode || 'ten', level: o.level || 'normal' });
+    Object.assign(r, { index: o.index, lives: o.lives, score: o.score, wins: o.wins, history: o.history, order: o.order, topPace: o.topPace || 0 });
     return r;
   }
 }
 
-// 10 人の並び：7 種類を「袋」に入れてシャッフルし、袋が空になったら入れ直す。
-// 1 勝負でいろいろな相手に会え、同じ相手が続くこともない。
+// 相手の並び：7 種類を「袋」に入れてシャッフルし、袋が空になったら入れ直す。
+// いろいろな相手に会え（10 人勝負なら 7 種類すべて）、同じ相手が続くこともない。
 // 1 人目だけは、ふつうの攻め方が通じない相手（強気・不思議な人）を避ける。
-function buildOrder(rng, count) {
-  const all = Object.keys(TYPES);
-  const shuffle = (a) => {
+function nextFromBag(run, rng) {
+  const out = run.order;
+  if (!run.bag.length) {
+    const a = Object.keys(TYPES);
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
-    return a;
-  };
-  const out = [];
-  let bag = [];
-  while (out.length < count) {
-    if (!bag.length) bag = shuffle(all.slice());
-    const prev = out[out.length - 1];
-    let i = bag.findIndex((t) => t !== prev && !(out.length === 0 && FIRST_AVOID.includes(t)));
-    if (i < 0) i = 0;
-    out.push(bag.splice(i, 1)[0]);
+    run.bag = a;
   }
-  return out;
+  const prev = out[out.length - 1];
+  let i = run.bag.findIndex((t) => t !== prev && !(out.length === 0 && FIRST_AVOID.includes(t)));
+  if (i < 0) i = 0;
+  out.push(run.bag.splice(i, 1)[0]);
 }

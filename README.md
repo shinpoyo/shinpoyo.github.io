@@ -1,6 +1,6 @@
 # shinpoyo.github.io
 
-shinpoyo の個人サイト **https://shinpoyo.com/** 。各プロジェクトの GitHub Pages は `https://shinpoyo.com/<リポジトリ名>/` で配信される。
+shinpoyo の個人サイト **https://shinpoyo.com/** と、そこで公開するゲームのリポジトリ。ゲームは `https://shinpoyo.com/<id>/` で遊べる。
 
 ## 構成
 
@@ -10,9 +10,22 @@ shinpoyo の個人サイト **https://shinpoyo.com/** 。各プロジェクト�
 | `/works/` | 作品一覧と、作品ごとの紹介ページ（遊び方・FAQ など） |
 | `/articles/` | 記事（`_src` で `date:` を付けたページが自動で一覧に載る） |
 | `/about/` `/contact/` `/privacy/` | このサイトについて・お問い合わせ・プライバシーポリシー |
+| `/<id>/` | ゲーム（`_games/<id>/` から自動で書き出す。手で直さない） |
+| `_games/` | ゲームの元のコード（公開されない） |
 | `assets/` | 共通 CSS（`site.css`）と画像 |
 | `ads.js` | 広告（AdSense）の設定。ID が空なら何も出さない |
 | `ads.txt` `robots.txt` `sitemap.xml` `feed.xml` | 広告・検索エンジン・フィード向け（`sitemap.xml` と `feed.xml` は自動で書き出す） |
+
+## ゲーム
+
+ゲームの元のコードは `_games/<id>/` にあり、書き出し方は `_games/<id>/game.json` に書く。main に入ると `.github/workflows/build-games.yml` がテストして書き出し、`<id>/` にコミットする（それがそのまま公開される）。
+
+```bash
+python3 _tools/build_games.py --test mao   # 手元でテストして mao/ に書き出す
+python3 -m http.server                       # http://localhost:8000/mao/ で開ける
+```
+
+2026-12-11 に swipe_deck・michiwo・mao・mashimashida の各リポジトリから、履歴ごとここへ移した。
 
 ## ページの編集
 
@@ -46,6 +59,6 @@ python3 _tools/make_icons.py   # アイコン（favicon.ico など）を作り�
 - ゲームのレビューと改善点（2026-10-27）：[docs/game-review-2026-10-27.md](docs/game-review-2026-10-27.md)
 - サイトを育てる施策（2026-11-26）：[docs/growth-plan-2026-11.md](docs/growth-plan-2026-11.md)
 - デザイン刷新の3案と仕上がり（2026-12-06）：[docs/design/](docs/design/)
-- 作業履歴：[docs/worklog.md](docs/worklog.md)
+- 作業履歴：[docs/worklog/](docs/worklog/)（1件1ファイル。2026-12-10 までは [docs/worklog.md](docs/worklog.md)）
 
 © 2026 shinpoyo. All rights reserved.
