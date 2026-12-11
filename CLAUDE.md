@@ -3,7 +3,7 @@
 ## このリポジトリ
 - スワイプでカードを集めて戦う対戦カードゲーム「SWIPE DECK（仮）」。企画書は Notion「SWIPE DECK（仮）｜スワイプで集めて戦う対戦カードゲーム企画書」
 - 企画書で決まっていなかったことの決め方は `docs/spec.md`
-- ゲームの id は `swipe_deck`。公開先は https://shinpoyo.com/swipe_deck/ の予定
+- ゲームの id は `swipe_deck`。公開先は https://shinpoyo.com/swipe_deck/
 
 ## つくり
 - ビルドなしの静的サイト（`index.html` `style.css` `js/`）。そのまま GitHub Pages で公開できる
@@ -12,8 +12,9 @@
 - `npm run serve`：手元で開く（python の http.server）
 
 ## 公開
-- 2026-12-11 時点で GitHub Pages は未設定。既定のブランチも `main` ではなく作業ブランチ（`ccr-474121c0-tfyfbt`）のまま
-- 公開のしかたは、サイト側にまとめる作業（改善案 A）で決める。それまでは、Pages の設定を自分で変えようとしない
+- GitHub Pages で `main` のルートをそのまま公開している（Pages の Source は「Deploy from a branch」）。`main` に入るとすぐ公開される
+- 公開先は https://shinpoyo.com/swipe_deck/
+- 既定のブランチがまだ作業ブランチ（`ccr-474121c0-tfyfbt`）のまま。プルリクエストの向き先は必ず `main` にする
 
 ## shinpoyo の作品づくりの決まり（全リポジトリ共通）
 
