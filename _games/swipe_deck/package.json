@@ -1,0 +1,11 @@
+{
+  "name": "swipe-deck",
+  "private": true,
+  "type": "module",
+  "description": "SWIPE DECK — スワイプで集めて戦う対戦カードゲーム（ブラウザ版プロトタイプ）",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "sim": "node tools/simulate.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}
