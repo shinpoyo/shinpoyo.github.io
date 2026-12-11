@@ -23,6 +23,8 @@ shinpoyo の個人サイト **https://shinpoyo.com/** と、そこで公開す�
 ```bash
 python3 _tools/build_games.py --test mao   # 手元でテストして mao/ に書き出す
 python3 -m http.server                       # http://localhost:8000/mao/ で開ける
+python3 _tools/new_game.py neko "ねこ"        # 新作をひな形（_games/_template）から作る
+python3 _tools/build_games.py --check        # 表示名がゲーム・作品一覧・紹介ページでそろっているか
 ```
 
 2026-12-11 に swipe_deck・michiwo・mao・mashimashida の各リポジトリから、履歴ごとここへ移した。

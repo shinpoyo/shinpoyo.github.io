@@ -9,7 +9,8 @@
 | 場所 | 中身 |
 |---|---|
 | `_games/<id>/` | ゲームの元のコード。ゲームごとの説明は `_games/<id>/CLAUDE.md` |
-| `_games/<id>/game.json` | そのゲームのテスト・書き出しのしかた（`_tools/build_games.py` が読む） |
+| `_games/<id>/game.json` | そのゲームの表示名と、テスト・書き出しのしかた（`_tools/build_games.py` が読む） |
+| `_games/_template/` | 新作のひな形。`python3 _tools/new_game.py <id> "<表示名>"` で `_games/<id>/` を作る |
 | `<id>/` | 公開用に書き出したゲーム。**手で直さない**（main に入ると自動で作り直される） |
 | `_data/site.json` | 作品の一覧・並び順・新作・紹介文・お知らせ。shinji は手元の `_admin/admin.html` で直す |
 | `_src/NN-名前.html` | サイトのページの本文。`python3 _tools/build.py` で各 `index.html`・`sitemap.xml`・`feed.xml` を書き出す |
@@ -21,7 +22,7 @@
 
 ## 公開のしかた
 - `main` に入ると `.github/workflows/build-games.yml` が、変わったゲームのテストをして書き出し、`<id>/` にコミットする。そのコミットを GitHub Pages がそのまま公開する。リポジトリの設定を変える必要はない
-- プルリクエストでは `.github/workflows/check-games.yml` が、変わったゲームのテストと書き出しを確かめる
+- プルリクエストでは `.github/workflows/check-games.yml` が、変わったゲームのテストと書き出し、表示名の食い違い（`python3 _tools/build_games.py --check`）を確かめる
 - 手元で書き出す：`python3 _tools/build_games.py <id>`（テストもするなら `--test`）。書き出した `<id>/` もプルリクエストに入れてよい（main で同じものに作り直される）
 - マシマシ打の API（api.shinpoyo.com、`_games/mashimashida/worker/`）は `.github/workflows/deploy-mashimashida-api.yml` が Cloudflare に公開する。このリポジトリに Cloudflare の秘密の値が登録されていないと、何もせずに終わる
 - サイトのページは、`_src` を直したら必ず `python3 _tools/build.py` を実行し、書き出された HTML も一緒にコミットする
@@ -29,7 +30,7 @@
 - `.github/workflows/sort-works-by-plays.yml`：毎日、遊ばれた回数（api.shinpoyo.com）で並べ替える
 
 ## よくある作業
-- 新しいゲームを載せる：`.claude/skills/add-game/SKILL.md`
+- 新しいゲームを作る・載せる：`.claude/skills/add-game/SKILL.md`（ひな形から作る）
 - ゲームの名前を変える：`.claude/skills/rename-game/SKILL.md`
 
 ## 作品づくりの決まり

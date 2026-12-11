@@ -1,5 +1,6 @@
 {
   "id": "mao",
+  "name": "勇者に攻められる魔王城ですが、昼は普通に営業しています",
   "install": "npm ci",
   "test": "npm test",
   "build": "npm run build",
