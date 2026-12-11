@@ -418,6 +418,41 @@ table.pts { width: 100%; margin: 2px 0 10px; border-collapse: collapse; font-siz
 .types b { display: block; font-size: 15px; font-weight: 800; }
 .types small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; }
 
+/* あそぶ（難易度と遊び方） */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 0 6px; }
+.seg button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--ink);
+  font: 800 14px var(--round);
+  color: var(--ink);
+  white-space: nowrap;
+}
+@media (max-width: 340px) { .seg button { font-size: 12.5px; } }
+.seg button[aria-pressed="true"] { background: var(--blue); color: #fff; box-shadow: inset 0 0 0 2.5px var(--ink), inset 0 0 0 5px #fff; }
+#levelDesc { min-height: 1.5em; margin-bottom: 4px; }
+.modes { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 10px; }
+.modes button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--blue);
+  color: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--ink), inset 0 0 0 5px rgba(255, 255, 255, .85), 0 4px 0 var(--ink);
+  text-align: left;
+}
+.modes button:active { transform: translateY(3px); box-shadow: inset 0 0 0 2.5px var(--ink), inset 0 0 0 5px rgba(255, 255, 255, .85), 0 1px 0 var(--ink); }
+.modes b { grid-column: 1; font-family: var(--display); font-weight: 400; font-size: 20px; }
+.modes small { grid-column: 1; font-size: 12px; line-height: 1.45; opacity: .92; }
+.modes .mb { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; font-weight: 800; color: var(--yellow); white-space: nowrap; }
+
 /* 結果 */
 .result { text-align: center; }
 .result h2 { margin-bottom: 4px; font-size: 30px; color: var(--red); }
@@ -425,6 +460,8 @@ table.pts { width: 100%; margin: 2px 0 10px; border-collapse: collapse; font-siz
 .big b { font-family: var(--display); font-weight: 400; font-size: 48px; color: var(--blue); }
 #rBest { min-height: 1.4em; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn.share { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; background: #111; color: #fff; text-decoration: none; }
+.btn.share svg { width: 18px; height: 18px; flex: none; }
 #rList { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 4px; text-align: left; }
 #rList li {
   display: grid;
@@ -446,6 +483,10 @@ table.pts { width: 100%; margin: 2px 0 10px; border-collapse: collapse; font-siz
 
 /* ---------- 横長で背の低い画面（スマホ横向きなど） ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
+  .modes { grid-template-columns: repeat(3, 1fr); }
+  .modes button { grid-template-columns: 1fr; align-content: start; height: 100%; }
+  .modes .mb { grid-column: 1; grid-row: auto; }
+  #modes .panel { max-width: 720px; }
   #card { right: auto; width: min(360px, 46%); margin: 0; grid-template-columns: 44px 1fr auto; padding: 6px 10px 6px 6px; }
   #face { width: 44px; height: 44px; }
   .hint { font-size: 11.5px; }

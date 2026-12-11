@@ -1,5 +1,5 @@
 // 疑似3Dの歩道・街並み・キャラクター・演出を canvas に描く
-import { TYPES, PLAYER_LOOK, ACTIONS } from './data.js';
+import { TYPES, PLAYER_LOOK, ACTIONS, CROWD } from './data.js';
 
 const CAM_BACK = 6.2; // カメラは自分の 6.2m 後ろ
 const CAM_H = 3.9; // カメラの高さ（近づいた相手が自分の頭に隠れにくい高さ）
@@ -739,17 +739,12 @@ export class Scene {
     this.dpr = 1;
     this.fx = [];
     this.safeTop = 0;
-    this.bubble = null;
-    this.expr = null;
-    this.exprUntil = 0;
-    this.np = 0;
     this.pp = 0;
     this.t = 0;
     this.shake = 0;
     this.bandR = 0.54;
     this.emitT = 0;
     this.curAct = null;
-    this.hum = 0;
     this.clouds = Array.from({ length: 6 }, (_, i) => ({ x: i / 6 + Math.random() * 0.1, y: 0.12 + Math.random() * 0.4, s: 0.6 + Math.random() * 0.8 }));
     const r = rng(77);
     this.skyline = Array.from({ length: 40 }, (_, i) => ({ x: (i / 40) * 2 - 1 + r() * 0.02, w: 0.03 + r() * 0.05, h: 0.2 + r() * 0.8 }));
@@ -780,21 +775,20 @@ export class Scene {
     return [this.cx + x * k, this.hy + (CAM_H - y) * k];
   }
 
-  say(text, style = 'say', life = 1.8) {
-    this.bubble = { text, style, t: 0, life };
+  // 吹き出し・表情は、相手 1 人ずつに持たせる（100人行列で何人もしゃべるため）
+  say(e, text, style = 'say', life = 1.8) {
+    if (e) e._bubble = { text, style, t: 0, life, at: this.t };
   }
-  setExpr(name, dur = 1.2) {
-    this.expr = name;
-    this.exprUntil = this.t + dur;
+  setExpr(e, name, dur = 1.2) {
+    if (!e) return;
+    e._expr = name;
+    e._exprUntil = this.t + dur;
   }
-  clearNpc() {
-    this.bubble = null;
-    this.expr = null;
-  }
+  clearNpc() {}
   burst(kind, n = 18) {
-    const s = kind === 'player' ? this.ps : this.ns;
+    const s = this.ps;
     if (!s) return;
-    const y = kind === 'player' ? s.head : s.top + 30;
+    const y = s.head;
     const colors = ['#ffd21f', '#ff5fa2', '#3fd0c0', '#a383ff', '#ff8a2a', '#ffffff'];
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU);
@@ -804,34 +798,41 @@ export class Scene {
   }
   // 相手の横に浮かぶ短い文字（効いた・逆効果など）
   // ゲージの右どなりに出す（吹き出しとは重ならない高さ）
-  popText(text, color) {
-    const s = this.ns;
+  popText(e, text, color, size = 17) {
+    const s = e && e._ns;
     if (!s) return;
-    this.ctx.font = `400 17px ${DISPLAY}`;
+    this.ctx.font = `400 ${size}px ${DISPLAY}`;
     const w = this.ctx.measureText(text).width + 8;
     const x = clamp(s.sx + 54 + w / 2, w / 2 + 6, this.W - w / 2 - 6);
     const y = Math.max(s.top - 18, this.safeTop + 8) + 4;
-    this.fx.push({ k: 'text', x, y, vx: 0, vy: -10, life: 1.1, max: 1.1, ch: text, c: color });
+    this.fx.push({ k: 'text', x, y, vx: 0, vy: -10, life: 1.1, max: 1.1, ch: text, c: color, size });
   }
-  stars() {
-    const s = this.ns;
+  // 画面のまん中あたりに大きく出す文字（100人行列の「まとめて！」など）
+  banner(text, color) {
+    const y = Math.max(this.safeTop + 54, this.H * 0.3);
+    this.fx.push({ k: 'text', x: this.W / 2, y, vx: 0, vy: -14, life: 1.2, max: 1.2, ch: text, c: color, size: 26 });
+  }
+  stars(e, shake = 0.35) {
+    const s = e && e._ns;
     if (!s) return;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU;
       this.fx.push({ k: 'star', x: s.sx, y: s.top + 20, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.6, max: 0.6 });
     }
-    this.shake = 0.35;
+    this.shake = Math.max(this.shake, shake);
   }
 
   draw(G, dt) {
     const ctx = this.ctx;
+    const crowd = G.crowd;
     const e = G.enc;
+    const npcs = crowd ? crowd.walkers : e ? [e] : [];
+    const pe = crowd ? crowd.playerView : e; // 自分の動き（行動・よろけ）
     this.t += dt;
     this.safeTop = G.safeTop || 0;
-    if (e) {
-      if (e.freezeT <= 0 && !(e.result && e.failType !== 'yield' && e.post < 1.0)) this.np += e.speed * dt * (TAU / 1.1);
-      this.pp += Math.max(0, e.playerV) * dt * (TAU / 1.25);
-    } else this.pp += 1.35 * dt * (TAU / 1.25);
+    for (const w of npcs) w._np = (w._np || 0) + Math.max(0, w.nv) * dt * (TAU / 1.1);
+    const pv = crowd ? crowd.playerV : e ? e.playerV : 1.35;
+    this.pp += Math.max(0, pv) * dt * (TAU / 1.25);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.save();
     if (this.shake > 0) {
@@ -843,7 +844,7 @@ export class Scene {
     this.street.ensure(camZ - 2, camZ + FAR);
     this.sky();
     this.ground(camZ);
-    this.band(e, dt);
+    this.band(crowd ? crowd.front : e, dt);
     for (const b of this.street.L) this.facadeL(b, camZ);
     this.rail(camZ);
     this.wires(camZ);
@@ -852,16 +853,19 @@ export class Scene {
       const Z = p.z - camZ;
       if (Z > NEAR && Z < FAR) items.push({ Z, p });
     }
-    this.ns = null;
-    if (e && CAM_BACK + e.d > 0.9) items.push({ Z: CAM_BACK + e.d, npc: true });
+    for (const w of npcs) {
+      w._ns = null;
+      if (CAM_BACK + w.d > 0.9 && w.d < 70) items.push({ Z: CAM_BACK + w.d, npc: w });
+    }
     items.push({ Z: CAM_BACK, player: true });
     items.sort((a, b) => b.Z - a.Z);
     for (const it of items) {
       if (it.p) this.prop(it.p, it.Z);
-      else if (it.npc) this.drawNpc(e, it.Z);
-      else this.drawPlayer(e);
+      else if (it.npc) this.drawNpc(it.npc, it.Z);
+      else this.drawPlayer(pe);
     }
-    this.overlays(G, e, dt);
+    this.ns = e ? e._ns : null;
+    this.overlays(G, pe, npcs, dt);
     this.updateFx(dt);
     ctx.restore();
   }
@@ -1231,7 +1235,7 @@ export class Scene {
   }
 
   npcExpr(e) {
-    if (this.expr && this.exprUntil > this.t) return this.expr;
+    if (e._expr && e._exprUntil > this.t) return e._expr;
     const id = e.T.id;
     if (e.result === 'fail') {
       if (e.failType === 'yield') return id === 'phone' ? 'phone' : id === 'timid' ? 'happy' : 'smug';
@@ -1251,7 +1255,7 @@ export class Scene {
 
   npcPose(e) {
     const id = e.T.id;
-    const s = Math.sin(this.np);
+    const s = Math.sin(e._np || 0);
     const P = {
       facing: 'front',
       expr: this.npcExpr(e),
@@ -1340,10 +1344,10 @@ export class Scene {
     if (!e.result && !e.dodging && e.ratio > 0.5 && e.freezeT <= 0) wob = Math.sin(this.t * 7) * 0.12 * e.ratio;
     const [sx, sy] = this.P(e.x + wob, 0, Z);
     const P = this.npcPose(e);
-    ctx.globalAlpha = clamp((Z - 1.2) / 1.6, 0, 1);
+    ctx.globalAlpha = clamp((Z - 1.2) / 1.6, 0, 1) * clamp((70 - e.d) / 20, 0, 1);
     person(ctx, sx, sy, k, e.T.look, P);
     ctx.globalAlpha = 1;
-    this.ns = { sx, sy, k, Z, top: sy - (1.86 + (P.bounce || 0)) * k };
+    e._ns = { sx, sy, k, Z, top: sy - (1.86 + (P.bounce || 0)) * k };
   }
 
   drawPlayer(e) {
@@ -1354,14 +1358,15 @@ export class Scene {
     this.ps = { sx, sy, k, head: sy - (1.5 + (P.bounce || 0)) * k };
   }
 
-  overlays(G, e, dt) {
+  overlays(G, pe, npcs, dt) {
     const ctx = this.ctx;
-    const ns = this.ns;
     const ps = this.ps;
-    if (e && e.act !== this.curAct) {
-      this.curAct = e.act;
+    const crowd = G.crowd;
+    const act = pe && pe.act;
+    if (act !== this.curAct) {
+      this.curAct = act;
       this.emitT = 0;
-      if (e.act && e.act.id === 'arms' && ps) {
+      if (act && act.id === 'arms' && ps) {
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * TAU;
           this.fx.push({ k: 'ray', x: ps.sx, y: ps.head + 0.4 * ps.k, a, life: 0.45, max: 0.45 });
@@ -1369,10 +1374,10 @@ export class Scene {
       }
     }
     // 行動にあわせた粒
-    if (e && e.act && ps) {
+    if (act && ps) {
       this.emitT -= dt;
       if (this.emitT <= 0) {
-        const id = e.act.id;
+        const id = act.id;
         if (id === 'sing') {
           this.fx.push({ k: 'note', x: ps.sx + rand(-18, 18), y: ps.head - 8, vx: rand(-18, 18), vy: -70, life: 1.3, max: 1.3, ch: Math.random() < 0.5 ? '♪' : '♫', c: ['#3fd0c0', '#ff5fa2', '#ffd21f'][Math.floor(rand(0, 3))] });
           this.emitT = 0.17;
@@ -1388,91 +1393,115 @@ export class Scene {
         } else this.emitT = 1;
       }
     }
-    // 音楽好きの鼻歌
-    if (e && ns && e.T.id === 'music' && !e.result && ns.Z > 2) {
-      this.hum -= dt;
-      if (this.hum <= 0) {
-        this.fx.push({ k: 'note', x: ns.sx + ns.k * 0.3, y: ns.top + 10, vx: 12, vy: -30, life: 1.1, max: 1.1, ch: '♪', c: '#7b5cd6', small: true });
-        this.hum = 0.9;
-      }
-    }
-    if (e && ns && !e.result && ns.Z > 1.6) {
-      // ゴゴゴ（強気な人の無言の圧）
-      const T = e.T;
-      if (T.silent && !e.committed && !e.act && e.block <= 0 && e.d < T.silent.far) {
-        const a = clamp((T.silent.far - e.d) / 5, 0, 1);
-        ctx.globalAlpha = a * 0.9;
-        const off = ns.k * 0.55 + 16;
-        for (let i = 0; i < 3; i++) {
-          const j = Math.sin(this.t * 30 + i) * 2;
-          outlined(ctx, 'ゴ', ns.sx - off + j, ns.top + 18 + i * 22, 16 + a * 6, '#7b3fd0', '#fff');
-          outlined(ctx, 'ゴ', ns.sx + off - j, ns.top + 30 + i * 22, 16 + a * 6, '#7b3fd0', '#fff');
+    // 行列では、行動が届く範囲の人にだけゲージを出す（小さめ）
+    const gw = crowd ? 46 : 66;
+    const gh = crowd ? 7 : 9;
+    const bubbles = [];
+    // 行列では、ゲージは近い 3 人だけ（全員に出すと縦に積み重なって読めない）
+    const gset = crowd ? new Set(npcs.filter((w) => !w.result && w.d > 0.5 && w.d <= CROWD.range).sort((a, b) => a.d - b.d).slice(0, 3)) : null;
+    for (const e of npcs) {
+      const ns = e._ns;
+      if (!ns) continue;
+      // 音楽好きの鼻歌
+      if (e.T.id === 'music' && !e.result && ns.Z > 2 && e.d < 30) {
+        e._hum = (e._hum || 0) - dt;
+        if (e._hum <= 0) {
+          this.fx.push({ k: 'note', x: ns.sx + ns.k * 0.3, y: ns.top + 10, vx: 12, vy: -30, life: 1.1, max: 1.1, ch: '♪', c: '#7b5cd6', small: true });
+          e._hum = 0.9;
         }
-        ctx.globalAlpha = 1;
       }
-      if (G.gauge) {
-        const w = 66;
-        const h = 9;
-        const x = ns.sx - w / 2;
-        const y = Math.max(ns.top - 18, (G.safeTop || 0) + 8);
-        rrPath(ctx, x - 2, y - 2, w + 4, h + 4, 6);
-        ctx.fillStyle = 'rgba(20,18,30,.6)';
-        ctx.fill();
-        const r = e.committed ? 1 : e.ratio;
-        if (r > 0.01) {
-          rrPath(ctx, x, y, w * r, h, 4);
-          ctx.fillStyle = e.committed ? '#ff8a2a' : r > 0.7 ? '#ffd21f' : '#6fc3ff';
+      if (!e.result && ns.Z > 1.6 && (!crowd || e.d <= CROWD.range + 2)) {
+        // ゴゴゴ（強気な人の無言の圧）
+        const T = e.T;
+        if (T.silent && !e.committed && !e.playerBusy && e.block <= 0 && e.d < T.silent.far) {
+          const a = clamp((T.silent.far - e.d) / 5, 0, 1);
+          ctx.globalAlpha = a * 0.9;
+          const off = ns.k * 0.55 + 16;
+          for (let i = 0; i < 3; i++) {
+            const j = Math.sin(this.t * 30 + i) * 2;
+            outlined(ctx, 'ゴ', ns.sx - off + j, ns.top + 18 + i * 22, 16 + a * 6, '#7b3fd0', '#fff');
+            outlined(ctx, 'ゴ', ns.sx + off - j, ns.top + 30 + i * 22, 16 + a * 6, '#7b3fd0', '#fff');
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (G.gauge && (!gset || gset.has(e))) {
+          const x = ns.sx - gw / 2;
+          const y = Math.max(ns.top - 18, (G.safeTop || 0) + 8);
+          rrPath(ctx, x - 2, y - 2, gw + 4, gh + 4, 6);
+          ctx.fillStyle = 'rgba(20,18,30,.6)';
           ctx.fill();
+          const r = e.committed ? 1 : e.ratio;
+          if (r > 0.01) {
+            rrPath(ctx, x, y, gw * r, gh, 4);
+            ctx.fillStyle = e.committed ? '#ff8a2a' : r > 0.7 ? '#ffd21f' : '#6fc3ff';
+            ctx.fill();
+          }
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.5;
+          rrPath(ctx, x - 2, y - 2, gw + 4, gh + 4, 6);
+          ctx.stroke();
+          if (e.committed) outlined(ctx, '！', x + gw + 12, y + gh / 2, crowd ? 13 : 16, '#ff8a2a', '#fff');
         }
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.5;
-        rrPath(ctx, x - 2, y - 2, w + 4, h + 4, 6);
-        ctx.stroke();
-        if (e.committed) outlined(ctx, '！', x + w + 12, y + h / 2, 16, '#ff8a2a', '#fff');
+      }
+      if (e._bubble) {
+        const b = e._bubble;
+        b.t += dt;
+        if (b.t > b.life) e._bubble = null;
+        else if (ns.Z > 1.4) bubbles.push({ e, b, ns });
+      }
+      if (e.result === 'fail' && e.failType !== 'yield' && e.post < 1.4) {
+        for (let i = 0; i < 3; i++) {
+          const a = this.t * 5 + (i * TAU) / 3;
+          this.star(ns.sx + Math.cos(a) * ns.k * 0.35, ns.top + 0.25 * ns.k + Math.sin(a) * ns.k * 0.1, 6);
+        }
+      }
+      if (e.npcAct && ns.Z > 1.6) {
+        ctx.save();
+        ctx.translate(ns.sx + ns.k * 0.75, ns.top + ns.k * 0.5);
+        ctx.rotate(0.12);
+        outlined(ctx, SFX[e.npcAct.id], 0, 0, crowd ? 12 : 15, ACT_COLOR[e.npcAct.id], OUT);
+        ctx.restore();
       }
     }
-    // 吹き出し
-    if (this.bubble) {
-      const b = this.bubble;
-      b.t += dt;
-      if (b.t > b.life) this.bubble = null;
-      else if (ns && ns.Z > 1.4) this.drawBubble(ns.sx, Math.max(ns.top - (G.gauge && !(e && e.result) ? 28 : 10), (G.safeTop || 0) + 46), b);
-    }
-    if (ns && e && e.result === 'fail' && e.failType !== 'yield' && e.post < 1.4) {
-      for (let i = 0; i < 3; i++) {
-        const a = this.t * 5 + (i * TAU) / 3;
-        this.star(ns.sx + Math.cos(a) * ns.k * 0.35, ns.top + 0.25 * ns.k + Math.sin(a) * ns.k * 0.1, 6);
-      }
-    }
-    if (e && e.npcAct && ns && ns.Z > 1.6) {
-      ctx.save();
-      ctx.translate(ns.sx + ns.k * 0.75, ns.top + ns.k * 0.5);
-      ctx.rotate(0.12);
-      outlined(ctx, SFX[e.npcAct.id], 0, 0, 15, ACT_COLOR[e.npcAct.id], OUT);
-      ctx.restore();
+    // 吹き出し（行列では新しいものから 3 つまで。奥の人から描く）
+    bubbles.sort((a, b) => b.b.at - a.b.at);
+    const show = bubbles.slice(0, crowd ? 3 : 1).sort((a, b) => b.ns.Z - a.ns.Z);
+    for (const { e, b, ns } of show) {
+      const gauge = G.gauge && !e.result && (!gset || gset.has(e));
+      this.drawBubble(ns.sx, Math.max(ns.top - (gauge ? 28 : 10), (G.safeTop || 0) + 46), b, crowd ? 13 : 15);
     }
     // 行動の効果音の文字
-    if (e && e.act && ps) {
-      const a = e.act;
-      const pop = a.t < 0.12 ? 0.6 + (a.t / 0.12) * 0.5 : 1.1 - Math.min(0.1, a.t - 0.12);
+    if (act && ps) {
+      const pop = act.t < 0.12 ? 0.6 + (act.t / 0.12) * 0.5 : 1.1 - Math.min(0.1, act.t - 0.12);
       ctx.save();
       ctx.translate(ps.sx - ps.k * 0.95, ps.head - 6);
       ctx.rotate(-0.14);
       ctx.scale(pop, pop);
-      outlined(ctx, SFX[a.id], 0, 0, 22, ACT_COLOR[a.id], OUT);
+      outlined(ctx, SFX[act.id], 0, 0, 22, ACT_COLOR[act.id], OUT);
+      ctx.restore();
+    }
+    // 100人行列の連続成功
+    if (crowd && crowd.combo >= 2) {
+      const y = (G.safeTop || 0) + 22;
+      const pulse = 1 + Math.max(0, 0.25 - (this.t - (crowd._comboAt || 0))) * 1.6;
+      ctx.save();
+      ctx.translate(this.W - 46, y + 6);
+      ctx.scale(pulse, pulse);
+      outlined(ctx, `${crowd.combo}`, 0, 0, 28, '#ffd21f', OUT);
+      outlined(ctx, 'れんぞく', 0, 22, 12, '#fff', OUT);
       ctx.restore();
     }
     this.drawFx();
   }
 
-  drawBubble(x, y, b) {
+  drawBubble(x, y, b, size = 15) {
     const ctx = this.ctx;
     const fade = b.t < 0.12 ? b.t / 0.12 : b.t > b.life - 0.25 ? (b.life - b.t) / 0.25 : 1;
     const sc = b.t < 0.12 ? 0.7 + 0.3 * (b.t / 0.12) : 1;
     const think = b.style === 'think';
-    ctx.font = `800 15px ${FONT}`;
+    ctx.font = `800 ${size}px ${FONT}`;
     const w = ctx.measureText(b.text).width + 24;
-    const h = 32;
+    const h = Math.round(size * 2.13);
     const bx = clamp(x, w / 2 + 6, this.W - w / 2 - 6);
     ctx.save();
     ctx.globalAlpha = clamp(fade, 0, 1);
@@ -1582,7 +1611,7 @@ export class Scene {
           this.star(f.x, f.y, 7);
           break;
         case 'text':
-          outlined(ctx, f.ch, f.x, f.y, 17, f.c, '#fff');
+          outlined(ctx, f.ch, f.x, f.y, f.size || 17, f.c, '#fff');
           break;
         case 'ray': {
           const r0 = 40 + (1 - a) * 60;
