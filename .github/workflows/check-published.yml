@@ -1,0 +1,46 @@
+# ゲームが公開されたあとに、本番の https://shinpoyo.com/<id>/ を開いて確かめる。
+# 「Build games」が終わったら（＝ゲームの公開用ファイルがコミットされたら）動き、Pages の反映を待ってから、
+# スマホ幅と PC 幅でページを開いてエラーや真っ白な画面がないかを見る。問題があれば失敗になり、GitHub からメールが届く。
+# 結果の表は、この Actions の実行ページの「Summary」に出る。
+name: Check published games
+
+on:
+  workflow_run:
+    workflows: ['Build games']
+    types: [completed]
+  schedule:
+    - cron: '30 21 * * *' # 毎朝 6:30（日本時間）に一度
+  workflow_dispatch:
+    inputs:
+      games:
+        description: '確かめるゲームの id（空白区切り。空なら全部）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-published
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright を用意
+        run: |
+          npm install --no-save --prefix /tmp/pw playwright@1.49.1
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - name: 本番のページを確かめる
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright/index.mjs
+        run: node _tools/check_published.mjs ${{ github.event.inputs.games }}

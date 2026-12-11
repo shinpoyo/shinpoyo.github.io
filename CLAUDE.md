@@ -28,8 +28,11 @@
 - サイトのページは、`_src` を直したら必ず `python3 _tools/build.py` を実行し、書き出された HTML も一緒にコミットする
 - `.github/workflows/build-on-settings.yml`：`_data/site.json` が変わると書き出し直す
 - `.github/workflows/sort-works-by-plays.yml`：毎日、遊ばれた回数（api.shinpoyo.com）で並べ替える
+- `.github/workflows/check-published.yml`：ゲームの公開のあと（と毎朝）、本番の https://shinpoyo.com/<id>/ をスマホ幅と PC 幅で開いて、反映とエラーを確かめる（`_tools/check_published.mjs`）。問題があれば失敗になり、メールが届く
+- 書き出したゲームには `version.json` と「新しい版があります。タップで更新」のお知らせが入る（開いたままのスマホでも新しい版に気づける）
 
 ## よくある作業
+- 企画書の型：`docs/game-plan-template.md`（企画書から作るときは、空いている項目を決めて `_games/<id>/docs/spec.md` に残す）
 - 新しいゲームを作る・載せる：`.claude/skills/add-game/SKILL.md`（ひな形から作る）
 - ゲームの名前を変える：`.claude/skills/rename-game/SKILL.md`
 
