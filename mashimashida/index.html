@@ -23,5 +23,6 @@
   </head>
   <body class="bg-[#131313] text-[#e5e2e1] antialiased selection:bg-[#ffe100] selection:text-[#111111] min-h-screen">
     <div id="root"></div>
-  </body>
+  <script>/* 新しい版のお知らせ（_tools/build_games.py が足す） */(()=>{const V='d2cab46333ad';let shown=false;const check=()=>{if(shown||document.visibilityState!=='visible')return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||d.version===V||shown)return;shown=true;const b=document.createElement('button');b.type='button';b.textContent='新しい版があります。タップで更新';b.style.cssText='position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;padding:10px 16px;border:0;border-radius:999px;background:#ffcc33;color:#222;font:700 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)}).catch(()=>{})};document.addEventListener('visibilitychange',check);setInterval(check,600000);setTimeout(check,3000)})();</script>
+</body>
 </html>

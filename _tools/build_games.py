@@ -11,6 +11,8 @@
   files   … build がないゲームで、<id>/ に置くファイルとフォルダ
   env     … build のときに渡す環境変数
 
+書き出した <id>/ には version.json（中身から作った版）を置き、index.html に「新しい版のお知らせ」を足す。
+
 使い方：
   python3 _tools/build_games.py                 # 全部のゲームを書き出す
   python3 _tools/build_games.py mao michiwo     # 指定したゲームだけ
@@ -19,6 +21,7 @@
   python3 _tools/build_games.py --check         # 表示名の食い違いを探す（書き出しはしない）
   --skip-unknown を付けると、ない id を飛ばす（ワークフロー用）
 """
+import hashlib
 import json
 import os
 import shutil
@@ -106,6 +109,29 @@ def check_names(games):
     print(f"名前の食い違いはありません（{len(games)} 作）")
 
 
+# 公開したゲームに足す「新しい版のお知らせ」。開いたままのスマホでも、新しい版が出たら気づけるようにする。
+# version.json を見に行き、書き出したときの版と違えば、画面の下にボタンを出す（押すと読み直す）。遊んでいる途中で勝手に読み直さない。
+UPDATE_NOTICE = """<script>/* 新しい版のお知らせ（_tools/build_games.py が足す） */(()=>{const V='%s';let shown=false;const check=()=>{if(shown||document.visibilityState!=='visible')return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||d.version===V||shown)return;shown=true;const b=document.createElement('button');b.type='button';b.textContent='新しい版があります。タップで更新';b.style.cssText='position:fixed;left:50%%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%%);z-index:2147483647;padding:10px 16px;border:0;border-radius:999px;background:#ffcc33;color:#222;font:700 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)}).catch(()=>{})};document.addEventListener('visibilitychange',check);setInterval(check,600000);setTimeout(check,3000)})();</script>"""
+
+
+def stamp_version(out, gid):
+    """書き出した中身から版（中身が同じなら同じ値）を作り、version.json とお知らせを足す。"""
+    h = hashlib.sha256()
+    for p in sorted(out.rglob("*")):
+        if p.is_file():
+            h.update(str(p.relative_to(out)).encode())
+            h.update(p.read_bytes())
+    version = h.hexdigest()[:12]
+    (out / "version.json").write_text(json.dumps({"id": gid, "version": version}) + "\n", encoding="utf-8")
+    index = out / "index.html"
+    html = index.read_text(encoding="utf-8")
+    i = html.lower().rfind("</body>")
+    if i < 0:
+        sys.exit(f"{gid}/index.html に </body> がありません")
+    index.write_text(html[:i] + UPDATE_NOTICE % version + "\n" + html[i:], encoding="utf-8")
+    return version
+
+
 def main(argv):
     games = load_games()
     if "--list" in argv:
@@ -133,7 +159,8 @@ def main(argv):
         if cfg.get("build"):
             run(cfg["build"], game_dir, cfg.get("env"))
         publish(game_dir, cfg)
-        print(f"  → {gid}/ に置きました", flush=True)
+        version = stamp_version(ROOT / gid, gid)
+        print(f"  → {gid}/ に置きました（版 {version}）", flush=True)
 
 
 if __name__ == "__main__":

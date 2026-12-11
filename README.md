@@ -27,6 +27,8 @@ python3 _tools/new_game.py neko "ねこ"        # 新作をひな形（_games/_t
 python3 _tools/build_games.py --check        # 表示名がゲーム・作品一覧・紹介ページでそろっているか
 ```
 
+公開のあとは「Check published games」（Actions）が本番のページを開いて確かめる。新しいゲームの企画書は [docs/game-plan-template.md](docs/game-plan-template.md) の型で書くと進めやすい。
+
 2026-12-11 に swipe_deck・michiwo・mao・mashimashida の各リポジトリから、履歴ごとここへ移した。
 
 ## ページの編集

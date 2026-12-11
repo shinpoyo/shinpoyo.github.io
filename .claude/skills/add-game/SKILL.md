@@ -8,6 +8,7 @@ description: 新しいゲームを作り始めるとき、または作ったゲ�
 ゲームもサイトもこのリポジトリにある。リポジトリの設定を変える必要はない。
 
 ## 先に決めること
+企画書があれば、`docs/game-plan-template.md` の項目と見比べて、空いているところを確かめる。
 - ゲームの id（英小文字と `_`。URL の `/<id>/` とフォルダ名になる。あとから変えない）
 - 表示名、ジャンル、対応端末（スマホ・PC）
 
@@ -26,6 +27,7 @@ description: 新しいゲームを作り始めるとき、または作ったゲ�
 6. 浅いクローンなら `git fetch --unshallow` してから `python3 _tools/build.py`
 7. `python3 _tools/build_games.py --check` で、表示名がゲーム・作品一覧・紹介ページでそろっているかを見る。`python3 -m http.server` で、`/<id>/`・`/`・`/works/`・`/works/<id>/` をスマホ（390px）と PC（1280px）で開き、表示とコンソールエラーを確かめる
 8. 作業履歴 `_games/<id>/docs/worklog/YYYY-MM-DD-内容.md` を書き、プルリクエストを作る。main に入れば、そのまま公開される
+9. マージされたら、クラウドブラウザで https://shinpoyo.com/<id>/ を開き、スマホ幅と PC 幅で起動まで確かめる（Actions の「Check published games」の結果も見る）
 
 ## 注意
 - まだ載せたくない試作は、5 を飛ばす（`/<id>/` で遊べるが一覧には出ない）か、`site.json` で `show: false` にする
