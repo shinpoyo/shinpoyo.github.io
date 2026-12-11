@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1d50a2">
+<meta name="description" content="向かいから歩いてくる人に、道を譲らせろ。自分は一歩も引かず、奇妙な行動と駆け引きで相手から道を空けてもらう、シュールな駆け引きゲーム（プロトタイプ）。">
+<meta property="og:title" content="ゆずれ ～歩道の覇王に俺はなる～">
+<meta property="og:description" content="向かいから歩いてくる人に、道を譲らせろ。シュールな駆け引きゲーム（プロトタイプ）。">
+<meta property="og:type" content="website">
+<title>ゆずれ ～歩道の覇王に俺はなる～</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="cv" aria-label="歩道のようす"></canvas>
+
+    <header id="hud" hidden>
+      <div class="plate pride" id="pride" role="img" aria-label="プライド"></div>
+      <div class="plate prog" id="prog"></div>
+      <div class="plate score"><b id="score">0</b><small>点</small></div>
+      <button id="pauseBtn" class="round" type="button" aria-label="一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    </header>
+
+    <section id="card" hidden aria-expanded="true" title="タップでヒントを出す・しまう">
+      <canvas id="face" aria-hidden="true"></canvas>
+      <div class="who">
+        <p class="name"><b id="cName"></b><span class="tag" id="cTrait"></span></p>
+        <p class="hint" id="cHint"></p>
+      </div>
+      <p class="dist"><small>あと</small><b id="cDist">0</b><small>m</small></p>
+    </section>
+
+    <div id="toast" hidden aria-live="polite"></div>
+    <p id="coach" hidden>下のボタンで行動して、相手のゲージを満タンに！</p>
+
+    <section id="title" class="screen title">
+      <svg class="sign" viewBox="0 0 400 330" role="img" aria-label="ゆずれ ～歩道の覇王に俺はなる～">
+        <polygon points="16,14 384,14 200,256" fill="#d8262f" stroke="#d8262f" stroke-width="22" stroke-linejoin="round"/>
+        <polygon points="36,27 364,27 200,234" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+        <g fill="#fff" text-anchor="middle" font-family="'Dela Gothic One', 'M PLUS Rounded 1c', sans-serif">
+          <text x="200" y="110" font-size="62" letter-spacing="2">ゆずれ</text>
+        </g>
+        <rect x="200" y="252" width="6" height="22" fill="#9aa0aa" transform="translate(-3 0)"/>
+        <rect x="44" y="272" width="312" height="50" rx="6" fill="#fff" stroke="#1c1b22" stroke-width="4"/>
+        <text x="200" y="306" font-size="23" text-anchor="middle" fill="#1c1b22" font-family="'Dela Gothic One', 'M PLUS Rounded 1c', sans-serif">～歩道の覇王に俺はなる～</text>
+      </svg>
+      <p class="lead">向かいから来る人に、道を譲らせろ。<br>自分は一歩も引かずに。</p>
+      <div class="menu">
+        <button class="btn primary" id="startBtn" type="button">あそぶ</button>
+        <button class="btn" id="practiceBtn" type="button">相手をえらんで練習</button>
+        <button class="btn" id="howBtn" type="button">あそびかた</button>
+        <p class="best" id="best"></p>
+        <div class="toggles">
+          <button class="tgl" data-set="sound" type="button"></button>
+          <button class="tgl" data-set="gauge" type="button"></button>
+        </div>
+        <p class="proto">プロトタイプ版</p>
+      </div>
+    </section>
+
+    <section id="modes" class="screen" hidden>
+      <div class="panel">
+        <h2>あそぶ</h2>
+        <p class="small">むずかしさ</p>
+        <div class="seg" id="levelRow" role="group" aria-label="むずかしさ"></div>
+        <p class="small muted" id="levelDesc"></p>
+        <ul class="modes" id="modeList"></ul>
+        <button class="btn" type="button" data-close>もどる</button>
+      </div>
+    </section>
+
+    <section id="howto" class="screen" hidden>
+      <div class="panel">
+        <h2>あそびかた</h2>
+        <p>向かいから歩いてくる人に<b>道を譲らせる</b>ゲームです。あなたはまっすぐ歩くだけで、左右には動けません。</p>
+        <h3>行動で相手を動かす</h3>
+        <ul class="acts" id="actList"></ul>
+        <h3>ゆずり度</h3>
+        <p>相手の頭の上のゲージが満タンになると、相手が左右どちらかへ避けます。行動は<b>近いほどよく効き</b>、同じ行動を続けると慣れられます。足もとの白い帯（あなたの進路）の外へ相手が出れば成功です。</p>
+        <h3>相手の性格を読む</h3>
+        <p>効く行動は相手によってちがい、<b>逆効果</b>のこともあります。上のカードのヒントと、相手の反応をよく見ましょう。何もしないのが正解の相手も…？</p>
+        <h3>得点</h3>
+        <table class="pts">
+          <tr><td>道を譲らせた</td><td>100</td></tr>
+          <tr><td>直前（3.6m より近くで避けさせた）</td><td>+60</td></tr>
+          <tr><td>ギリギリ（2.2m より近く）</td><td>+150</td></tr>
+          <tr><td>大きく避けさせた</td><td>+50</td></tr>
+          <tr><td>性格に合った攻め方（相性）</td><td>+80</td></tr>
+        </table>
+        <p>ぶつかる、または思わず譲ってしまうと<b>プライド</b>が 1 つ減ります。3 つなくなると終わり。</p>
+        <h3>3 つの遊び方</h3>
+        <p><b>10人勝負</b>：10 人に道を譲らせる。<br><b>エンドレス</b>：1 人ごとに相手がどんどん速くなる。プライドが尽きるまで続く。<br><b>100人行列</b>：100 人がずらっと並んで来る。行動は<b>近くの全員に同時に効く</b>ので、1 回で何人もまとめて避けさせられる（まとめて・れんぞくでボーナス）。プライドは減らず、最後の 1 人まで続く。</p>
+        <h3>むずかしさ</h3>
+        <p>「あそぶ」の画面で、かんたん・ふつう・むずかしいを選べます。むずかしいほど相手が速く来て、ゆずり度もたまりにくくなります。ベスト得点は、遊び方とむずかしさごとに残ります。</p>
+        <h3>操作</h3>
+        <p>下のボタンをタップ。キーボードなら 1〜5 キー、Esc で一時停止。</p>
+        <button class="btn primary" type="button" data-close>わかった</button>
+      </div>
+    </section>
+
+    <section id="practice" class="screen" hidden>
+      <div class="panel">
+        <h2>相手をえらんで練習</h2>
+        <p class="small">同じ相手が何度でも来ます。プライドは減りません。</p>
+        <ul class="types" id="typeList"></ul>
+        <button class="btn" type="button" data-close>もどる</button>
+      </div>
+    </section>
+
+    <section id="pause" class="screen" hidden>
+      <div class="panel narrow">
+        <h2>一時停止</h2>
+        <button class="btn primary" id="resumeBtn" type="button">つづける</button>
+        <button class="btn" id="retryBtn" type="button">最初からやりなおす</button>
+        <button class="btn" id="changeBtn" type="button">練習する相手を変える</button>
+        <button class="btn" id="quitBtn" type="button">タイトルへ</button>
+        <div class="toggles">
+          <button class="tgl" data-set="sound" type="button"></button>
+          <button class="tgl" data-set="gauge" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="screen" hidden>
+      <div class="panel result">
+        <p class="small" id="rHead">結果</p>
+        <h2 id="rTitle"></h2>
+        <p class="big"><b id="rScore">0</b>点</p>
+        <p id="rSub"></p>
+        <p id="rBest" class="small"></p>
+        <div class="two">
+          <button class="btn primary" id="againBtn" type="button">もう一回</button>
+          <button class="btn" id="homeBtn" type="button">タイトルへ</button>
+        </div>
+        <a class="btn share" id="shareBtn" href="https://x.com/intent/post" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.8 2.3h7l4.8 6.4 5.6-6.4Zm-1.2 17.9h1.9L7.1 4.2H5.1l11.9 16Z"/></svg>結果をポストする</a>
+        <ol id="rList"></ol>
+      </div>
+    </section>
+  </main>
+
+  <nav id="actions" hidden aria-label="行動">
+    <div class="row" id="actRow"></div>
+  </nav>
+</div>
+<noscript><p style="color:#fff;padding:16px">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
