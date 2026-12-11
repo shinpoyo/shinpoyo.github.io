@@ -1,4 +1,5 @@
 # プルリクエストで _games/<id>/ が変わったら、そのゲームのテストと書き出しが通るかを確かめる（コミットはしない）。
+# ゲームの表示名が、ゲーム・作品一覧・紹介ページで食い違っていないかも見る。新作のひな形（_games/_template）から作れるかも確かめる。
 name: Check games
 
 on:
@@ -6,6 +7,9 @@ on:
     paths:
       - '_games/**'
       - '_tools/build_games.py'
+      - '_tools/new_game.py'
+      - '_data/site.json'
+      - '_src/**'
       - '.github/workflows/check-games.yml'
 
 permissions:
@@ -36,6 +40,11 @@ jobs:
           fi
           echo "ids=$IDS" >> "$GITHUB_OUTPUT"
           echo "確かめるゲーム：${IDS:-（なし）}"
+      - name: 表示名の食い違い
+        run: python3 _tools/build_games.py --check
+      - name: ひな形から新作を作れるか
+        run: |
+          python3 _tools/new_game.py zz_check "ひな形の確認" --dry-run
       - name: テストと書き出し
         if: steps.pick.outputs.ids != ''
         run: python3 _tools/build_games.py --test --skip-unknown ${{ steps.pick.outputs.ids }}

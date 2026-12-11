@@ -1,5 +1,6 @@
 {
   "id": "mashimashida",
+  "name": "マシマシ打",
   "install": "bun install --frozen-lockfile",
   "test": "bun run lint && bun run test",
   "build": "bun run build",

@@ -3,6 +3,7 @@
 
 各ゲームの書き出し方は _games/<id>/game.json に書く。
   id      … 公開先のフォルダ名（https://shinpoyo.com/<id>/）。フォルダ名と同じにする
+  name    … ゲームの表示名。--check で、ゲームの <title>・作品一覧・紹介ページと食い違っていないかを見る
   install … 書き出しの前に一度だけ実行するコマンド（例：npm ci）
   test    … テストのコマンド（--test のときだけ実行）
   build   … 書き出すコマンド（例：npm run build）
@@ -15,6 +16,7 @@
   python3 _tools/build_games.py mao michiwo     # 指定したゲームだけ
   python3 _tools/build_games.py --test mao      # テストも実行する
   python3 _tools/build_games.py --list          # ゲームの id を並べる
+  python3 _tools/build_games.py --check         # 表示名の食い違いを探す（書き出しはしない）
   --skip-unknown を付けると、ない id を飛ばす（ワークフロー用）
 """
 import json
@@ -71,10 +73,46 @@ def publish(game_dir, cfg):
                 shutil.copy2(p, out / name)
 
 
+def check_names(games):
+    """game.json の name が、ゲームの <title>・作品一覧（_data/site.json）・紹介ページ（_src）に入っているかを見る。"""
+    import re
+    site = json.loads((ROOT / "_data" / "site.json").read_text(encoding="utf-8"))
+    works = {w["id"]: w for w in site.get("works", [])}
+    pages = {}
+    for f in (ROOT / "_src").glob("*.html"):
+        m = re.search(r"^game_url:\s*/?([^/\s]+)/?\s*$", f.read_text(encoding="utf-8"), re.M)
+        if m:
+            pages[m.group(1)] = f
+    problems = []
+    for gid, (game_dir, cfg) in games.items():
+        name = cfg.get("name")
+        if not name:
+            problems.append(f"_games/{gid}/game.json に name がありません")
+            continue
+        title = re.search(r"<title>([^<]*)</title>", (game_dir / "index.html").read_text(encoding="utf-8"))
+        if not title or name not in title.group(1):
+            problems.append(f"{gid}：ゲームの <title> に「{name}」が入っていません（{title.group(1) if title else 'title なし'}）")
+        if gid in works and works[gid].get("name") != name:
+            problems.append(f"{gid}：作品一覧（_data/site.json）の name が「{works[gid].get('name')}」です")
+        if gid in pages:
+            head = pages[gid].read_text(encoding="utf-8").split("---", 1)[0]
+            t = re.search(r"^title:\s*(.*)$", head, re.M)
+            if not t or name not in t.group(1):
+                problems.append(f"{gid}：紹介ページ（_src/{pages[gid].name}）の title に「{name}」が入っていません")
+    for p in problems:
+        print("名前の食い違い：" + p)
+    if problems:
+        sys.exit(1)
+    print(f"名前の食い違いはありません（{len(games)} 作）")
+
+
 def main(argv):
     games = load_games()
     if "--list" in argv:
         print("\n".join(games))
+        return
+    if "--check" in argv:
+        check_names(games)
         return
     do_test = "--test" in argv
     ids = [a for a in argv if not a.startswith("--")] or list(games)
