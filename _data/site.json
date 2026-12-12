@@ -41,6 +41,28 @@
   ],
   "works": [
     {
+      "id": "swipe_deck",
+      "name": "SWIPE DECK",
+      "show": true,
+      "category": "strategy",
+      "status": "プロトタイプ版",
+      "new_until": "2026-12-26",
+      "catch": "スワイプで仲間を集めて、デートの相手と対決するカードバトル。",
+      "description": "マッチングアプリのように、出会った人を右へスワイプしてマッチ候補に。リーダー 1 人と、候補から選んだ 3 人でライバルとのデート対決に挑みます。相性とデート場所を読んで選ぶのが勝負のカギ。",
+      "tags": [
+        "スワイプ×カードバトル",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/swipe_deck.jpg",
+      "alt": "SWIPE DECKの画面。タイトル、リーダーえらび、出会ったカードを左右にスワイプする画面",
+      "play_url": "/swipe_deck/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "スワイプ×カードバトル",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
       "id": "mashimashida",
       "name": "マシマシ打",
       "show": true,
