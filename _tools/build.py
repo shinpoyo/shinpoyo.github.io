@@ -469,7 +469,7 @@ NEW_TAG = '<span class="tag new">新作</span>'
 
 def mark_new(item, new_ids):
     """新作のカード（<li>）に「新作」の札を付ける。表の行（<tr>）には付けない"""
-    m = re.search(r'href="/works/([a-z0-9-]+)/"', item)
+    m = re.search(r'href="/works/([a-z0-9_-]+)/"', item)
     if not item.startswith("<li") or not m or m.group(1) not in new_ids or NEW_TAG in item:
         return item
     if '<div class="tags">' in item:
@@ -483,7 +483,7 @@ def sort_by_plays(body, plays, new_ids=frozenset()):
         return body
 
     def key(item):
-        m = re.search(r'href="/works/([a-z0-9-]+)/"', item)
+        m = re.search(r'href="/works/([a-z0-9_-]+)/"', item)
         if not m:
             return (1, 0)
         return (0 if m.group(1) in new_ids else 1, -plays.get(m.group(1), 0))
