@@ -2,8 +2,16 @@
 """ゲームのリポジトリで書き出したゲームを、このサイトの <id>/ に置く。
 
 各ゲームのリポジトリの main に入ると、.github/workflows/deliver-game.yml がこれを動かす。
-ゲームのリポジトリの直下にある game.json の書き方は _tools/build_games.py と同じ
-（id・name・install・test・build・output・files・env）。
+ゲームのリポジトリの直下にある game.json の書き方：
+  id      … 公開先のフォルダ名（https://shinpoyo.com/<id>/）。あとから変えない
+  name    … ゲームの表示名。ゲームの <title>・作品一覧・紹介ページと食い違っていたら警告を出す
+  install … 書き出しの前に一度だけ実行するコマンド（例：npm ci）
+  test    … テストのコマンド（--test のときだけ実行）
+  build   … 書き出すコマンド（例：npm run build）
+  output  … build の出力フォルダ（例：dist）。中身をそのまま <id>/ に置く
+  files   … build がないゲームで、<id>/ に置くファイルとフォルダ
+  env     … build のときに渡す環境変数
+置いた <id>/ には version.json（中身から作った版）を置き、index.html に「新しい版のお知らせ」を足す。
 
 使い方：
   python3 _tools/deliver_game.py <ゲームのリポジトリのフォルダ> [--test] [--no-place]
@@ -18,8 +26,55 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "_tools"))
-from build_games import stamp_version  # noqa: E402  版の作り方と「新しい版のお知らせ」はサイトの書き出しと同じにする
+import hashlib  # noqa: E402
+import re  # noqa: E402
+
+# 公開したゲームに足す「新しい版のお知らせ」。開いたままのスマホでも、新しい版が出たら気づけるようにする。
+# version.json を見に行き、書き出したときの版と違えば、画面の下にボタンを出す（押すと読み直す）。遊んでいる途中で勝手に読み直さない。
+UPDATE_NOTICE = """<script>/* 新しい版のお知らせ（_tools/build_games.py が足す） */(()=>{const V='%s';let shown=false;const check=()=>{if(shown||document.visibilityState!=='visible')return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||d.version===V||shown)return;shown=true;const b=document.createElement('button');b.type='button';b.textContent='新しい版があります。タップで更新';b.style.cssText='position:fixed;left:50%%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%%);z-index:2147483647;padding:10px 16px;border:0;border-radius:999px;background:#ffcc33;color:#222;font:700 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)}).catch(()=>{})};document.addEventListener('visibilitychange',check);setInterval(check,600000);setTimeout(check,3000)})();</script>"""
+
+
+def stamp_version(out, gid):
+    """書き出した中身から版（中身が同じなら同じ値）を作り、version.json とお知らせを足す。"""
+    h = hashlib.sha256()
+    for p in sorted(out.rglob("*")):
+        if p.is_file():
+            h.update(str(p.relative_to(out)).encode())
+            h.update(p.read_bytes())
+    version = h.hexdigest()[:12]
+    (out / "version.json").write_text(json.dumps({"id": gid, "version": version}) + "\n", encoding="utf-8")
+    index = out / "index.html"
+    html = index.read_text(encoding="utf-8")
+    i = html.lower().rfind("</body>")
+    if i < 0:
+        sys.exit(f"{gid}/index.html に </body> がありません")
+    index.write_text(html[:i] + UPDATE_NOTICE % version + "\n" + html[i:], encoding="utf-8")
+    return version
+
+
+
+def check_name(game_dir, cfg):
+    """game.json の name が、ゲームの <title>・作品一覧（_data/site.json）・紹介ページ（_src）と食い違っていないかを見る（警告だけ）。"""
+    gid, name = cfg["id"], cfg.get("name")
+    problems = []
+    if not name:
+        problems.append("game.json に name がありません")
+    else:
+        index = game_dir / "index.html"
+        title = re.search(r"<title>([^<]*)</title>", index.read_text(encoding="utf-8")) if index.exists() else None
+        if index.exists() and (not title or name not in title.group(1)):
+            problems.append(f"ゲームの <title> に「{name}」が入っていません")
+        works = {w["id"]: w for w in json.loads((ROOT / "_data" / "site.json").read_text(encoding="utf-8")).get("works", [])}
+        if gid in works and works[gid].get("name") != name:
+            problems.append(f"作品一覧（_data/site.json）の name が「{works[gid].get('name')}」です")
+        for f in (ROOT / "_src").glob("*.html"):
+            text = f.read_text(encoding="utf-8")
+            if re.search(rf"^game_url:\s*/?{re.escape(gid)}/?\s*$", text, re.M):
+                t = re.search(r"^title:\s*(.*)$", text.split("---", 1)[0], re.M)
+                if not t or name not in t.group(1):
+                    problems.append(f"紹介ページ（_src/{f.name}）の title に「{name}」が入っていません")
+    for p in problems:
+        print(f"::warning::名前の食い違い（{gid}）：{p}", flush=True)
 
 
 def run(cmd, cwd, env=None):
@@ -43,6 +98,7 @@ def main(argv):
         sys.exit("game.json には build と files のどちらか一方を書きます")
 
     print(f"== {gid}", flush=True)
+    check_name(game_dir, cfg)
     if cfg.get("install"):
         run(cfg["install"], game_dir)
     if "--test" in argv and cfg.get("test"):

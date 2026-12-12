@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const BASE = (process.env.BASE_URL || 'https://shinpoyo.com').replace(/\/$/, '');
 const WAIT_MS = Number(process.env.WAIT_MINUTES || 15) * 60_000;
 
-// 公開しているゲーム＝直下で version.json を持つフォルダ（_games にあるものも、ゲームのリポジトリから届いたものも）
+// 公開しているゲーム＝直下で version.json を持つフォルダ（ゲームのリポジトリから届いたもの）
 const all = fs.readdirSync(ROOT, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.startsWith('_') && !d.name.startsWith('.')
     && fs.existsSync(path.join(ROOT, d.name, 'version.json')))

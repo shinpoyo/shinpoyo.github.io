@@ -1,13 +1,10 @@
 # ゲームが公開されたあとに、本番の https://shinpoyo.com/<id>/ を開いて確かめる。
-# ゲームの公開用ファイルがコミットされたら（「Build games」の後か、ゲームのリポジトリから届いたとき）動き、Pages の反映を待ってから、
+# ゲームのリポジトリからビルド済みが届いたら（<id>/version.json が変わったら）動き、Pages の反映を待ってから、
 # スマホ幅と PC 幅でページを開いてエラーや真っ白な画面がないかを見る。問題があれば失敗になり、GitHub からメールが届く。
 # 結果の表は、この Actions の実行ページの「Summary」に出る。
 name: Check published games
 
 on:
-  workflow_run:
-    workflows: ['Build games']
-    types: [completed]
   push:
     branches: [main]
     paths:
@@ -30,7 +27,6 @@ concurrency:
 
 jobs:
   check:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
