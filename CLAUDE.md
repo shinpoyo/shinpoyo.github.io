@@ -22,6 +22,7 @@
 
 ## 公開のしかた
 - `main` に入ると `.github/workflows/build-games.yml` が、変わったゲームのテストをして書き出し、`<id>/` にコミットする。そのコミットを GitHub Pages がそのまま公開する。リポジトリの設定を変える必要はない
+- 移行中（2026-12-12〜）：ゲームのコードは各ゲームのリポジトリに戻す。ゲームのリポジトリの main に入ると、`.github/workflows/deliver-game.yml`（`_tools/deliver_game.py`）がビルド済みだけを `<id>/` にコミットする。届くようになったゲームは `_games` から外していく
 - プルリクエストでは `.github/workflows/check-games.yml` が、変わったゲームのテストと書き出し、表示名の食い違い（`python3 _tools/build_games.py --check`）を確かめる
 - 手元で書き出す：`python3 _tools/build_games.py <id>`（テストもするなら `--test`）。書き出した `<id>/` もプルリクエストに入れてよい（main で同じものに作り直される）
 - マシマシ打の API（api.shinpoyo.com、`_games/mashimashida/worker/`）は `.github/workflows/deploy-mashimashida-api.yml` が Cloudflare に公開する。このリポジトリに Cloudflare の秘密の値が登録されていないと、何もせずに終わる
