@@ -1,6 +1,6 @@
 # shinpoyo.github.io
 
-shinpoyo の個人サイト **https://shinpoyo.com/** と、そこで公開するゲームのリポジトリ。ゲームは `https://shinpoyo.com/<id>/` で遊べる。
+shinpoyo の個人サイト **https://shinpoyo.com/** のリポジトリ。ゲームは書き出したファイルだけを置き、元のコードは各ゲームのリポジトリにある。ゲームは `https://shinpoyo.com/<id>/` で遊べる。
 
 ## 構成
 
@@ -10,26 +10,24 @@ shinpoyo の個人サイト **https://shinpoyo.com/** と、そこで公開す�
 | `/works/` | 作品一覧と、作品ごとの紹介ページ（遊び方・FAQ など） |
 | `/articles/` | 記事（`_src` で `date:` を付けたページが自動で一覧に載る） |
 | `/about/` `/contact/` `/privacy/` | このサイトについて・お問い合わせ・プライバシーポリシー |
-| `/<id>/` | ゲーム（`_games/<id>/` から自動で書き出す。手で直さない） |
-| `_games/` | ゲームの元のコード（公開されない） |
+| `/<id>/` | ゲーム（各ゲームのリポジトリから自動で届く。手で直さない） |
 | `assets/` | 共通 CSS（`site.css`）と画像 |
 | `ads.js` | 広告（AdSense）の設定。ID が空なら何も出さない |
 | `ads.txt` `robots.txt` `sitemap.xml` `feed.xml` | 広告・検索エンジン・フィード向け（`sitemap.xml` と `feed.xml` は自動で書き出す） |
 
 ## ゲーム
 
-ゲームの元のコードは `_games/<id>/` にあり、書き出し方は `_games/<id>/game.json` に書く。main に入ると `.github/workflows/build-games.yml` がテストして書き出し、`<id>/` にコミットする（それがそのまま公開される）。
+ゲームの元のコード・変更の履歴・作業履歴は、各ゲームのリポジトリ（`shinpoyo/<id>`）にある。ゲームのリポジトリの main に入ると、そのリポジトリの `.github/workflows/deliver.yml` が、このリポジトリの `.github/workflows/deliver-game.yml` を呼んでテスト・書き出しをし、ビルド済みだけを `<id>/` にコミットする（それがそのまま公開される）。書き出し方は、ゲームのリポジトリの直下の `game.json`（`_tools/deliver_game.py` の説明を参照）。
 
 ```bash
-python3 _tools/build_games.py --test mao   # 手元でテストして mao/ に書き出す
+# ゲームのリポジトリを横に置いて、手元で確かめる（置かない）
+python3 _tools/deliver_game.py ../mao --test --no-place
 python3 -m http.server                       # http://localhost:8000/mao/ で開ける
-python3 _tools/new_game.py neko "ねこ"        # 新作をひな形（_games/_template）から作る
-python3 _tools/build_games.py --check        # 表示名がゲーム・作品一覧・紹介ページでそろっているか
 ```
 
 公開のあとは「Check published games」（Actions）が本番のページを開いて確かめる。新しいゲームの企画書は [docs/game-plan-template.md](docs/game-plan-template.md) の型で書くと進めやすい。
 
-2026-12-11 に swipe_deck・michiwo・mao・mashimashida の各リポジトリから、履歴ごとここへ移した。
+2026-12-11 に各ゲームのリポジトリから一度ここ（`_games/`）へまとめたが、2026-12-12 に元のコードは各リポジトリへ戻し、ここはビルド済みだけを受け取る形にした。
 
 ## ページの編集
 

@@ -1,6 +1,0 @@
-{
-  "id": "__ID__",
-  "name": "__NAME__",
-  "test": "npm test",
-  "files": ["index.html", "style.css", "js"]
-}
