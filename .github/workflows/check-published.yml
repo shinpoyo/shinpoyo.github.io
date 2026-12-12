@@ -1,5 +1,5 @@
 # ゲームが公開されたあとに、本番の https://shinpoyo.com/<id>/ を開いて確かめる。
-# 「Build games」が終わったら（＝ゲームの公開用ファイルがコミットされたら）動き、Pages の反映を待ってから、
+# ゲームの公開用ファイルがコミットされたら（「Build games」の後か、ゲームのリポジトリから届いたとき）動き、Pages の反映を待ってから、
 # スマホ幅と PC 幅でページを開いてエラーや真っ白な画面がないかを見る。問題があれば失敗になり、GitHub からメールが届く。
 # 結果の表は、この Actions の実行ページの「Summary」に出る。
 name: Check published games
@@ -8,6 +8,10 @@ on:
   workflow_run:
     workflows: ['Build games']
     types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - '*/version.json' # ゲームのリポジトリから届いたとき（deliver-game.yml）
   schedule:
     - cron: '30 21 * * *' # 毎朝 6:30（日本時間）に一度
   workflow_dispatch:
@@ -33,6 +37,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 2
+      - name: 確かめるゲームを決める
+        id: pick
+        env:
+          INPUT_GAMES: ${{ github.event.inputs.games }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            IDS="$(git diff --name-only "$BEFORE" HEAD | sed -nE 's#^([^_./][^/]*)/version\.json$#\1#p' | sort -u | tr '\n' ' ')"
+          else
+            IDS="$INPUT_GAMES"
+          fi
+          echo "ids=$IDS" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,4 +60,4 @@ jobs:
       - name: 本番のページを確かめる
         env:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright/index.mjs
-        run: node _tools/check_published.mjs ${{ github.event.inputs.games }}
+        run: node _tools/check_published.mjs ${{ steps.pick.outputs.ids }}

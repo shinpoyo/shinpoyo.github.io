@@ -1,0 +1,97 @@
+# ゲームのリポジトリから呼ぶ「サイトへ届ける」処理。
+# ゲームのリポジトリの main に入ると、テストして書き出し、ビルド済みのファイルだけをこのサイトの <id>/ にコミットする。
+# コミットされると GitHub Pages が https://shinpoyo.com/<id>/ に公開し、check-published.yml が本番を確かめる。
+#
+# ゲームのリポジトリには、直下に game.json と、次のような .github/workflows/deliver.yml を置く：
+#   on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+#   jobs:
+#     deliver:
+#       uses: shinpoyo/shinpoyo.github.io/.github/workflows/deliver-game.yml@main
+#       with: { deliver: ${{ github.event_name != 'pull_request' }} }
+#       secrets: { SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }} }
+# SITE_DEPLOY_KEY は、このサイトのリポジトリに書き込める鍵（Deploy key）の秘密のほう。
+name: Deliver game to site
+
+on:
+  workflow_call:
+    inputs:
+      deliver:
+        description: 'true ならサイトに届ける。false ならテストと書き出しを確かめるだけ'
+        type: boolean
+        default: true
+    secrets:
+      SITE_DEPLOY_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deliver-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: ゲームのリポジトリを取ってくる
+        uses: actions/checkout@v4
+        with:
+          path: game
+      - name: 鍵があるか
+        id: key
+        env:
+          KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          DELIVER: ${{ inputs.deliver }}
+        run: |
+          if [ "$DELIVER" = "true" ] && [ -z "$KEY" ]; then
+            echo "::warning::SITE_DEPLOY_KEY が登録されていないので、サイトには届けません（テストと書き出しだけ確かめます）"
+            echo "deliver=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deliver=$DELIVER" >> "$GITHUB_OUTPUT"
+          fi
+      - name: サイトを取ってくる（鍵あり）
+        if: steps.key.outputs.deliver == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: shinpoyo/shinpoyo.github.io
+          ref: main
+          path: site
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+      - name: サイトを取ってくる（読むだけ）
+        if: steps.key.outputs.deliver != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: shinpoyo/shinpoyo.github.io
+          ref: main
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: テストして書き出す
+        env:
+          NO_PLACE: ${{ steps.key.outputs.deliver != 'true' && '--no-place' || '' }}
+        run: python3 site/_tools/deliver_game.py game --test $NO_PLACE
+      - name: 変わっていたらサイトにコミット
+        if: steps.key.outputs.deliver == 'true'
+        working-directory: site
+        env:
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          ID="$(python3 -c 'import json;print(json.load(open("../game/game.json"))["id"])')"
+          git add -A -- "$ID"
+          if git diff --cached --quiet; then
+            echo "公開用のファイルは変わっていません"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "ゲームを公開する（自動）：$ID ← $REPO@${SHA:0:7}"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
