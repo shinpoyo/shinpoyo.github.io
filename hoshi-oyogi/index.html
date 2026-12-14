@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061c31">
+<title>星泳ぎ ｜ HOSHI OYOGI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23efb15d' d='M16 0Q18 14 32 16Q18 18 16 32Q14 18 0 16Q14 14 16 0'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="./night.png">
+<link rel="preload" as="image" href="./koi.png">
+  <script defer src="./assets/index-CheQMSie.js"></script>
+</head>
+<body data-mode="title">
+<svg aria-hidden="true" style="display:none"><defs>
+<symbol id="star" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M16 0C18 12 20 14 31 16C20 18 18 20 16 32C14 20 12 18 1 16C12 14 14 12 16 0Z"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5q3.1 3.5 0 7M19 5q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="cog" viewBox="0 0 24 24"><path d="m10 2-.6 2.4-2 .95-2.25-.98-2.33 3.9L4.7 10v3.7l-1.88 1.75 2.33 4 2.25-.92 2 .98L10 22h4l.62-2.49 2.1-.98 2.14.92 2.33-4-1.87-1.75V10l1.87-1.73-2.33-3.9-2.14.98-2.1-.95L14 2Z"/><circle cx="12" cy="12" r="3.25"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q6-2 10 1.5Q16 3 22 5v14q-5-2-10 1-5-3-10-1zM12 6.5V20"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14M16 5v14"/></symbol>
+</defs></svg>
+<div id="sky"></div><div id="shade"></div>
+<canvas id="air" aria-hidden="true"></canvas>
+<div id="hero"><img alt="" src="./koi.png" draggable="false"></div>
+<canvas id="board" aria-label="金の星に向かって鯉を動かそう"></canvas>
+<main id="menu">
+<div class="identity">
+<svg class="crown" viewBox="0 0 260 50" aria-hidden="true">
+<g fill="none" stroke="currentColor" stroke-width=".85">
+<path d="M2 40Q57 41 110 24M150 24Q196 39 258 40M45 40Q81 37 112 29M148 29Q180 37 215 40"/>
+<circle cx="130" cy="24" r="14"/><path d="M112 24l18-18 18 18-18 18z"/>
+</g><use href="#star" x="106" width="48" height="48"/>
+<use href="#star" x="77" y="22" width="12" height="16"/><use href="#star" x="171" y="22" width="12" height="16"/></svg>
+<h1>星泳ぎ</h1>
+<div class="roman"><i></i>HOSHI OYOGI<i></i></div>
+</div>
+<nav>
+<button class="action" id="start"><span>はじめる</span></button>
+<button id="help" class="link"><svg><use href="#book"/></svg>遊び方</button>
+</nav>
+</main>
+<div id="hud" hidden>
+<div class="points"><small>得点</small><b id="score">0</b><span id="combo"></span></div>
+<div class="goal"><div>星座 <strong id="made">0</strong><span id="quota"> / 3</span></div><div id="lights"></div></div>
+<div class="time"><b id="time">60</b> 秒</div>
+</div>
+<div id="tools"><button class="round" id="sound" aria-label="音声"><svg><use href="#speaker"/></svg></button><button class="round" id="options" aria-label="設定"><svg><use href="#cog"/></svg></button></div>
+<div id="notice" role="status"></div>
+<dialog aria-labelledby="headline"><div class="paper"><svg class="spark"><use href="#star"/></svg><h2 id="headline"></h2><div id="body"></div><div id="buttons"></div></div></dialog>
+<script>/* 新しい版のお知らせ（_tools/build_games.py が足す） */(()=>{const V='2174dd47ebd2';let shown=false;const check=()=>{if(shown||document.visibilityState!=='visible')return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||d.version===V||shown)return;shown=true;const b=document.createElement('button');b.type='button';b.textContent='新しい版があります。タップで更新';b.style.cssText='position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;padding:10px 16px;border:0;border-radius:999px;background:#ffcc33;color:#222;font:700 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)}).catch(()=>{})};document.addEventListener('visibilitychange',check);setInterval(check,600000);setTimeout(check,3000)})();</script>
+</body></html>
