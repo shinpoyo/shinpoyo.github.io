@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>もじのみち</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- タイトル画面 UI -->
+      <div id="screen-title" class="screen" hidden>
+        <button id="btn-start" class="btn btn-green btn-hero" data-testid="btn-start" aria-label="あそぶ">
+          <svg class="btn-icon" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+            <circle cx="22" cy="22" r="20" fill="rgba(255,255,255,0.22)"/>
+            <path d="M16 11.5 L34 22 L16 32.5 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+          </svg>
+          <span class="btn-label">あそぶ</span>
+        </button>
+      </div>
+
+      <!-- めんえらび画面 UI -->
+      <div id="screen-select" class="screen" hidden>
+        <div class="select-banner">
+          <span class="banner-rivet"></span>
+          <div id="select-prompt" class="select-prompt">どの みちで あそぶ？</div>
+          <span class="banner-rivet"></span>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+      </div>
+
+      <!-- あそぶ画面 UI -->
+      <div id="screen-play" class="screen" hidden>
+        <!-- 下部木製トレイ棚の装飾背景（HUD 帯 y=560..720） -->
+        <div id="hud-shelf" class="hud-shelf" aria-hidden="true"></div>
+
+        <!-- わくタップ用（コース上に配置） -->
+        <div id="slot-layer" class="slot-layer"></div>
+
+        <!-- 題カード（開始時 1.2s + 0.3s のみ） -->
+        <div id="title-card" class="title-card" data-testid="title-card" hidden>
+          <span class="card-pin card-pin-tl" aria-hidden="true"></span>
+          <span class="card-pin card-pin-tr" aria-hidden="true"></span>
+          <span class="card-pin card-pin-bl" aria-hidden="true"></span>
+          <span class="card-pin card-pin-br" aria-hidden="true"></span>
+          <span id="title-card-text" class="title-card-text"></span>
+        </div>
+
+        <!-- 下部 HUD 帯: トレイ＋ころがす -->
+        <div id="tray-group" class="tray-group">
+          <div id="tray-base" class="tray-base"></div>
+          <div id="tray-tiles" class="tray-tiles"></div>
+          <button id="btn-roll" class="btn btn-gray" data-testid="btn-roll" aria-label="ころがす">
+            <svg class="btn-icon btn-icon-roll" viewBox="0 0 46 42" width="34" height="32" aria-hidden="true">
+              <circle cx="12" cy="21" r="8" fill="#FFD23F" stroke="#FFFFFF" stroke-width="3"/>
+              <circle cx="9.5" cy="18.5" r="2.2" fill="#FFFDF5"/>
+              <path d="M24 21 H37 M31.5 14 L38.5 21 L31.5 28" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn-label">ころがす</span>
+          </button>
+        </div>
+
+        <!-- 下部 HUD 帯: クリア後ボタン -->
+        <div id="clear-group" class="clear-group" hidden>
+          <button id="btn-replay" class="btn btn-blue" data-testid="btn-replay" aria-label="もういちど みる">
+            <svg class="btn-icon" viewBox="0 0 46 46" width="42" height="42" aria-hidden="true">
+              <circle cx="23" cy="23" r="21" fill="rgba(255,255,255,0.18)"/>
+              <path d="M32.6 31.6 A13.5 13.5 0 1 1 34.0 14.8" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M35.8 6 L34.2 15.2 L25.2 13.6" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn-label-two"><span>もういちど</span><span>みる</span></span>
+          </button>
+          <button id="btn-next" class="btn btn-orange" data-testid="btn-next" aria-label="つぎへ">
+            <span class="btn-label">つぎへ</span>
+            <svg class="btn-icon" viewBox="0 0 42 42" width="38" height="38" aria-hidden="true">
+              <circle cx="21" cy="21" r="19" fill="rgba(255,255,255,0.2)"/>
+              <path d="M15 11.5 L31 21 L15 30.5 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- おわり画面 UI -->
+      <div id="screen-ending" class="screen" hidden>
+        <button id="btn-restart" class="btn btn-green btn-hero" data-testid="btn-restart" aria-label="はじめから">
+          <svg class="btn-icon" viewBox="0 0 44 38" width="42" height="36" aria-hidden="true">
+            <rect x="4" y="6" width="10" height="10" rx="3" fill="#FFFFFF"/>
+            <rect x="17" y="6" width="10" height="10" rx="3" fill="#FFFFFF"/>
+            <rect x="30" y="6" width="10" height="10" rx="3" fill="#FFFFFF"/>
+            <rect x="4" y="21" width="10" height="10" rx="3" fill="#FFFFFF"/>
+            <rect x="17" y="21" width="10" height="10" rx="3" fill="#FFFFFF"/>
+            <rect x="30" y="21" width="10" height="10" rx="3" fill="#FFFFFF"/>
+          </svg>
+          <span class="btn-label">はじめから</span>
+        </button>
+      </div>
+
+      <!-- 共通下部左ボタン（もどる・おと） -->
+      <button id="btn-back" class="btn btn-white btn-square" data-testid="btn-back" aria-label="もどる" hidden>
+        <svg viewBox="0 0 72 72" width="68" height="68" aria-hidden="true">
+          <path d="M18 30 L36 14 L54 30 V58 H18 Z" fill="#FFE8CE"/>
+          <path d="M29 58 V44 H43 V58 Z" fill="#E8C39E"/>
+          <g fill="none" stroke="#5B4636" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 34 L36 12 L62 34"/>
+            <path d="M18 28 V58 H54 V28"/>
+            <path d="M29 58 V44 H43 V58"/>
+          </g>
+        </svg>
+      </button>
+
+      <button id="btn-sound" class="btn btn-white btn-square" data-testid="btn-sound" aria-label="おと">
+        <svg id="icon-sound-on" viewBox="0 0 72 72" width="68" height="68" aria-hidden="true">
+          <path d="M13 26 H24 L38 14 V58 L24 46 H13 Z" fill="#FFE8CE"/>
+          <g fill="none" stroke="#5B4636" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 26 H24 L38 14 V58 L24 46 H13 Z"/>
+            <path d="M48 26 Q55 36 48 46"/>
+            <path d="M56 17 Q68 36 56 55"/>
+          </g>
+        </svg>
+        <svg id="icon-sound-off" viewBox="0 0 72 72" width="68" height="68" aria-hidden="true" hidden>
+          <g fill="none" stroke="#5B4636" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.4">
+            <path d="M13 26 H24 L38 14 V58 L24 46 H13 Z"/>
+            <path d="M48 26 Q55 36 48 46"/>
+            <path d="M56 17 Q68 36 56 55"/>
+          </g>
+          <line x1="10" y1="10" x2="62" y2="62" stroke="#5B4636" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <!-- 飛んでいく字のオーバーレイ（トレイより上の層） -->
+      <canvas id="fly-canvas" width="1280" height="720"></canvas>
+    </div>
+  </div>
+
+  <!-- 縦向き案内（spec 2章・5-8・7-1） -->
+  <div id="portrait-guard" aria-live="polite">
+    <div class="portrait-card">
+      <div class="portrait-visual">
+        <div class="portrait-device-ghost"></div>
+        <div class="portrait-device">
+          <svg viewBox="0 0 80 80" width="64" height="64" aria-hidden="true">
+            <circle cx="40" cy="40" r="28" fill="#FFD23F" stroke="#E0A800" stroke-width="4"/>
+            <ellipse cx="30" cy="24" rx="11" ry="6" fill="rgba(255,255,255,0.45)" transform="rotate(-22 30 24)"/>
+            <circle cx="52" cy="48" r="4" fill="#F4B400"/>
+            <circle cx="28" cy="50" r="4" fill="#F4B400"/>
+            <circle cx="30" cy="35" r="9" fill="#FFFFFF"/>
+            <circle cx="50" cy="35" r="9" fill="#FFFFFF"/>
+            <circle cx="30" cy="35" r="4.4" fill="#33261B"/>
+            <circle cx="50" cy="35" r="4.4" fill="#33261B"/>
+            <ellipse cx="22" cy="44" rx="4.5" ry="2.8" fill="rgba(255,130,130,0.45)"/>
+            <ellipse cx="58" cy="44" rx="4.5" ry="2.8" fill="rgba(255,130,130,0.45)"/>
+          </svg>
+        </div>
+      </div>
+      <div id="portrait-text" class="portrait-text">よこに してね</div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+<script>/* 新しい版のお知らせ（_tools/build_games.py が足す） */(()=>{const V='37d66ca52390';let shown=false;const check=()=>{if(shown||document.visibilityState!=='visible')return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||d.version===V||shown)return;shown=true;const b=document.createElement('button');b.type='button';b.textContent='新しい版があります。タップで更新';b.style.cssText='position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;padding:10px 16px;border:0;border-radius:999px;background:#ffcc33;color:#222;font:700 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)}).catch(()=>{})};document.addEventListener('visibilitychange',check);setInterval(check,600000);setTimeout(check,3000)})();</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+// 画面に表示する文言（spec 5-8）。値に漢字・カタカナ・英字を入れない（AC14）。
+
+export const STRINGS = Object.freeze({
+  title: "もじのみち",
+  play: "あそぶ",
+  selectPrompt: "どの みちで あそぶ？",
+  levelNumbers: Object.freeze(["1", "2", "3", "4", "5", "6"]),
+  levelTitles: Object.freeze({
+    1: "1 はしを わたろう",
+    2: "2 やまを こえよう",
+    3: "3 たかい ところへ とぼう",
+    4: "4 くるっと もどろう",
+    5: "5 ちびころに つなごう",
+    6: "6 つないで つないで",
+  }),
+  roll: "ころがす",
+  emptySlotHint: "？に もじを いれてね",
+  fail: "おしい！",
+  success: "できた！",
+  replay: "もういちど みる",
+  replayLine1: "もういちど",
+  replayLine2: "みる",
+  next: "つぎへ",
+  allClear: "ぜんぶ できたね！",
+  restart: "はじめから",
+  rotatePrompt: "よこに してね",
+  questionMark: "？",
+  aria: Object.freeze({
+    back: "もどる",
+    sound: "おと",
+    roll: "ころがす",
+    next: "つぎへ",
+    replay: "もういちど みる",
+    restart: "はじめから",
+    start: "あそぶ",
+  }),
+});
