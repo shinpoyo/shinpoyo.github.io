@@ -41,6 +41,28 @@
   ],
   "works": [
     {
+      "id": "medal_game",
+      "name": "ほしくずプッシャー",
+      "show": true,
+      "category": "action",
+      "status": "ベータ版",
+      "new_until": "2026-12-29",
+      "catch": "動く台のまん中の穴に、入るか、入らないか。ジャラジャラ押し出す、スマホで遊べる 3D メダルゲーム。",
+      "description": "画面を押しっぱなしでメダルを発射し、前後に動く台で手前に押し出して増やすメダルゲーム。台のまん中の STAR HOLE に入るとスロットが回り、リーチ・流星群・スタービンゴ・ジャックポットなどの演出が起きます。台の上のメダルまで端末に残り、続きから遊べます。",
+      "tags": [
+        "3D メダルゲーム",
+        "スマホ・PC"
+      ],
+      "image": "assets/img/medal_game.jpg",
+      "alt": "ほしくずプッシャーの画面 3 枚。STARDUST PUSHER のタイトル、液晶に「SUPERNOVA 超激アツ!!!」が出たリーチ、ルーレットで「JACKPOT!!」が出たところ。台には金のメダルがたくさん積もっている",
+      "play_url": "/medal_game/",
+      "play_label": "遊ぶ",
+      "guide_label": "遊び方を見る",
+      "genre": "3D メダルプッシャー",
+      "device": "スマホ・PC",
+      "save": "端末のブラウザ内"
+    },
+    {
       "id": "kana-michi",
       "name": "もじのみち",
       "show": true,
