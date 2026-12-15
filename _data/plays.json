@@ -1,27 +1,27 @@
 {
   "days": 30,
-  "from": "2026-11-11",
-  "to": "2026-12-10",
+  "from": "2026-11-16",
+  "to": "2026-12-15",
   "games": [
     {
       "game": "keshikasu",
-      "plays": 20
+      "plays": 30
     },
     {
       "game": "mashimashida",
-      "plays": 15
+      "plays": 22
     },
     {
       "game": "alchemerge-defense",
-      "plays": 5
+      "plays": 7
     },
     {
       "game": "michiwo",
-      "plays": 5
+      "plays": 7
     },
     {
       "game": "mao",
-      "plays": 4
+      "plays": 5
     },
     {
       "game": "mogumogu-camera",
@@ -40,11 +40,19 @@
       "plays": 2
     },
     {
+      "game": "ippo",
+      "plays": 2
+    },
+    {
+      "game": "kana-michi",
+      "plays": 2
+    },
+    {
       "game": "reversi-with-sis",
       "plays": 2
     },
     {
-      "game": "ippo",
+      "game": "hoshi-oyogi",
       "plays": 1
     }
   ]
