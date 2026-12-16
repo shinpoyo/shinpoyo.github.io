@@ -1,7 +1,7 @@
 {
   "days": 30,
-  "from": "2026-11-16",
-  "to": "2026-12-15",
+  "from": "2026-11-17",
+  "to": "2026-12-16",
   "games": [
     {
       "game": "keshikasu",
@@ -24,6 +24,10 @@
       "plays": 5
     },
     {
+      "game": "ippo",
+      "plays": 3
+    },
+    {
       "game": "mogumogu-camera",
       "plays": 3
     },
@@ -37,10 +41,6 @@
     },
     {
       "game": "haru-nechan-quiz",
-      "plays": 2
-    },
-    {
-      "game": "ippo",
       "plays": 2
     },
     {
