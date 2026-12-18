@@ -1,19 +1,19 @@
 {
   "days": 30,
-  "from": "2026-11-17",
-  "to": "2026-12-16",
+  "from": "2026-11-20",
+  "to": "2026-12-19",
   "games": [
     {
       "game": "keshikasu",
-      "plays": 30
+      "plays": 32
     },
     {
       "game": "mashimashida",
-      "plays": 22
+      "plays": 28
     },
     {
       "game": "alchemerge-defense",
-      "plays": 7
+      "plays": 9
     },
     {
       "game": "michiwo",
@@ -21,35 +21,35 @@
     },
     {
       "game": "mao",
-      "plays": 5
+      "plays": 6
     },
     {
       "game": "ippo",
-      "plays": 3
+      "plays": 5
+    },
+    {
+      "game": "haru-nechan-quiz",
+      "plays": 4
+    },
+    {
+      "game": "kana-michi",
+      "plays": 4
     },
     {
       "game": "mogumogu-camera",
-      "plays": 3
+      "plays": 4
+    },
+    {
+      "game": "reversi-with-sis",
+      "plays": 4
     },
     {
       "game": "smudge",
-      "plays": 3
+      "plays": 4
     },
     {
       "game": "tsumekomi",
       "plays": 3
-    },
-    {
-      "game": "haru-nechan-quiz",
-      "plays": 2
-    },
-    {
-      "game": "kana-michi",
-      "plays": 2
-    },
-    {
-      "game": "reversi-with-sis",
-      "plays": 2
     },
     {
       "game": "hoshi-oyogi",
