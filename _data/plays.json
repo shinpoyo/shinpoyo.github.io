@@ -1,11 +1,11 @@
 {
   "days": 30,
-  "from": "2026-11-21",
-  "to": "2026-12-20",
+  "from": "2026-11-22",
+  "to": "2026-12-21",
   "games": [
     {
       "game": "keshikasu",
-      "plays": 35
+      "plays": 36
     },
     {
       "game": "mashimashida",
@@ -16,15 +16,15 @@
       "plays": 9
     },
     {
-      "game": "mao",
-      "plays": 7
-    },
-    {
       "game": "michiwo",
-      "plays": 7
+      "plays": 8
     },
     {
       "game": "reversi-with-sis",
+      "plays": 8
+    },
+    {
+      "game": "mao",
       "plays": 7
     },
     {
