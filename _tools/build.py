@@ -28,6 +28,8 @@
 - 掲載ゲームの一覧・並び順・新作・紹介文、トップの紹介文とお知らせは `_data/site.json` にまとめてある（手元で開く管理ページ _admin/admin.html で編集できる。docs/site-settings.md）
   - `<!-- WORKS:top -->` トップのカード、`<!-- WORKS:categories -->` 作品一覧のジャンル別、`<!-- WORKS:compare -->` 比較表の行、
     `<!-- NEWS -->` お知らせ（全件、新しい順。`<!-- NEWS:5 -->` で最新5件）、`<!-- TOP_LEAD -->` トップの紹介文に置き換わる。description の `{WORK_NAMES}` は載せている作品名の並び
+  - `<!-- HERO -->` トップの先頭で順番に切り替わる作品の紹介（一覧の上から HERO_MAX 作品。assets/showcase.js が切り替える）、
+    `<!-- WORKS:count -->` 載せている作品の数に置き換わる
   - 並びは「新作（new_until が今日以降）→ sort が plays なら遊ばれた回数の多い順、manual なら works に書いた順」。show が false の作品は一覧・ほかの作品に出さない
 - 「遊ぶ」のリンクや作品ページに埋め込んだゲームが使われると、`/assets/plays.js` が api.shinpoyo.com に1回数えて送る
 - `_` で始まるフォルダは GitHub Pages（Jekyll）で公開されない
@@ -90,14 +92,21 @@ HEAD = """<!doctype html>
 """
 
 FOOT = """<footer class="site-footer"><div class="inner">
-  <span>© 2026 shinpoyo. All rights reserved.</span>
+  <div class="foot-brand">
+    <a class="brand" href="/">shin<span>poyo</span></a>
+    <p>無料で遊べるブラウザゲーム。登録なしで、ブラウザを開けばすぐに遊べます。</p>
+  </div>
   <nav aria-label="フッターメニュー">
+    <a href="/works/">作品</a>
+    <a href="/articles/">記事</a>
     <a href="/blog/">ブログ</a>
+    <a href="/news/">お知らせ</a>
     <a href="/about/">このサイトについて</a>
     <a href="/privacy/">プライバシーポリシー</a>
     <a href="/contact/">お問い合わせ</a>
     <a href="https://github.com/shinpoyo">GitHub</a>
   </nav>
+  <p class="copy">© 2026 shinpoyo. All rights reserved.</p>
 </div></footer>
 <script src="/ads.js"></script>
 {plays_script}</body>
@@ -234,8 +243,9 @@ def other_works(meta, works):
         w = by_id.get(e["id"])
         if not w or w["path"] == meta["path"]:
             continue
+        image = w.get("image", "assets/img/ogp.jpg")
         items.append(
-            f'  <li class="work"><a href="/{w["path"]}"><img src="/{w.get("image", "assets/img/ogp.jpg")}" alt="" width="1280" height="720" loading="lazy"></a>'
+            f'  <li class="work"{glow(image)}><a href="/{w["path"]}"><img src="/{image}" alt="" width="1280" height="720" loading="lazy"></a>'
             f'<div class="body"><h3><a href="/{w["path"]}">{html.escape(crumb_name(w))}</a></h3>'
             f'<p>{html.escape(w.get("catch", ""))}</p></div></li>'
         )
@@ -371,10 +381,15 @@ def img_html(w):
     return f'<img src="/{esc(w["image"])}" alt="{esc(w.get("alt", ""))}" width="1280" height="720" loading="lazy">'
 
 
+def glow(image):
+    """カードの後ろに、作品の画像をぼかした光を敷くための指定（マウスを重ねたときに光る。site.css の .work::before）"""
+    return f' style="--img:url(/{esc(image)})"'
+
+
 def card_top(w):
     tags = tags_html(w)
     return (
-        f'    <li class="work" data-cat="{esc(w["category"])}">\n'
+        f'    <li class="work" data-cat="{esc(w["category"])}"{glow(w["image"])}>\n'
         f'      <a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
         '      <div class="body">\n'
         f'        <h3>{esc(w["name"])}</h3>\n'
@@ -387,33 +402,97 @@ def card_top(w):
 
 
 def card_list(w):
-    return (f'    <li class="work"><a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
+    return (f'    <li class="work"{glow(w["image"])}><a href="/works/{w["id"]}/">{img_html(w)}</a>\n'
             f'      <div class="body"><h3>{esc(w["name"])}</h3>{tags_html(w, extra=False)}<p>{esc(w["catch"])}</p>{links_html(w)}</div></li>')
 
 
+HERO_MAX = 6  # トップの先頭で、順番に切り替えて見せる作品の数
+
+
+def text_width(t):
+    """見た目の幅のめやす（全角 1・半角の英数字や記号 0.55）"""
+    return sum(0.55 if ord(c) < 0x2E80 else 1 for c in t)
+
+
+def hero_ranks(items):
+    """作品 ID → 人気の順位（直近30日に遊ばれた回数の多い順。並び方が「書いた順」のときや、回数がないときは空）"""
+    if load_settings().get("sort", "plays") != "plays":
+        return {}
+    plays = load_plays()[0]
+    ranked = sorted((w for w in items if plays.get(w["id"], 0) > 0), key=lambda w: -plays[w["id"]])
+    return {w["id"]: n for n, w in enumerate(ranked, 1)}
+
+
 def hero_html(items, new_ids):
-    """トップの先頭に大きく出す作品（新作があればいちばん上の新作、なければ一覧の先頭）"""
-    if not items:
+    """トップの先頭。一覧と同じ並び（新作 → 遊ばれた回数の多い順）の上から HERO_MAX 作品を大きく見せ、
+    順番に切り替える（assets/showcase.js）。JavaScript がないときは 1 つめだけを見せ、切り替えのボタンも出さない"""
+    picks = items[:HERO_MAX]
+    if not picks:
         return ""
-    w = items[0]
-    eyebrow = "いちばん新しい作品" if w["id"] in new_ids else "いま遊ばれている作品"
-    status = f'<span class="tag wip">{esc(w["status"])}</span>' if w.get("status") else ""
+    ranks = hero_ranks(items)
+    n = len(picks)
+    bgs, slides, tabs = [], [], []
+    for i, w in enumerate(picks, 1):
+        on = i == 1
+        img = f'url(/{esc(w["image"])})'
+        if w["id"] in new_ids:
+            kind, label = "new", "新作"
+        elif w["id"] in ranks:
+            kind, label = "hot", f'人気 {ranks[w["id"]]} 位'
+        else:
+            kind, label = "pick", "おすすめ"
+        status = f'<span class="tag wip">{esc(w["status"])}</span>' if w.get("status") else ""
+        meta = "".join(f"<li>{esc(v)}</li>" for v in (w.get("genre"), w.get("device")) if v)
+        # 1 つめの画像はすぐ読み込む（いちばん大きく表示される画像）。ほかはあとで（切り替わるまで見えない）
+        shot = img_html(w).replace(' loading="lazy"', ' fetchpriority="high"' if on else ' loading="lazy" fetchpriority="low"')
+        bgs.append(("<i class=\"on\"" if on else "<i") + f' style="--img:{img}"></i>')
+        slides.append(
+            f'      <article class="sc-slide{" on" if on else ""}" id="sc-slide-{i}" role="tabpanel"'
+            f' aria-roledescription="スライド" aria-label="{i} / {n}">\n'
+            '        <div class="sc-text">\n'
+            f'          <p class="sc-eyebrow"><span class="sc-kind {kind}">{label}</span>{status}</p>\n'
+            # 長い名前（全角で 15 文字ぶんから）は、見出しを一回り小さくする（何行にもなって、紹介全体が高くなりすぎないように）
+            f'          <h2 class="sc-title{" is-long" if text_width(w["name"]) >= 15 else ""}">{esc(w["name"])}</h2>\n'
+            f'          <p class="sc-catch">{esc(w["catch"])}</p>\n'
+            + (f'          <ul class="sc-meta">{meta}</ul>\n' if meta else "")
+            + '          <div class="actions">'
+            f'<a class="btn play" href="{esc(w["play_url"])}">{esc(w.get("play_label") or "遊ぶ")}</a>'
+            f'<a class="btn ghost" href="/works/{w["id"]}/">{esc(w.get("guide_label") or "遊び方を見る")}</a></div>\n'
+            '        </div>\n'
+            f'        <a class="sc-shot" href="/works/{w["id"]}/" tabindex="-1" aria-hidden="true">{shot}</a>\n'
+            "      </article>"
+        )
+        tabs.append(
+            f'<button type="button" role="tab" id="sc-tab-{i}" aria-controls="sc-slide-{i}"'
+            f' aria-selected="{"true" if on else "false"}" tabindex="{0 if on else -1}" style="--img:{img}">'
+            f'<span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">{esc(w["name"])}</span>'
+            '<span class="sc-bar" aria-hidden="true"><i></i></span></button>'
+        )
+    nav = script = ""
+    if n > 1:  # 1 作品だけなら切り替えない（つまみもスクリプトも出さない）
+        nav = (
+            # JavaScript が動くときは、つまみの場所をはじめから空けておく（あとから出すと、下の内容がずれるため）
+            "      <script>document.documentElement.classList.add('js')</script>\n"
+            '      <div class="sc-nav">\n'
+            '        <button type="button" class="sc-toggle" aria-label="自動の切り替えを止める"><span aria-hidden="true"></span></button>\n'
+            f'        <p class="sc-count" aria-hidden="true"><b>01</b> / {n:02d}</p>\n'
+            '        <div class="sc-rail" role="tablist" aria-label="紹介する作品をえらぶ">\n'
+            + "\n".join("          " + t for t in tabs) + "\n"
+            "        </div>\n"
+            "      </div>\n"
+        )
+        script = '    <script src="/assets/showcase.js" defer></script>\n'
     return (
-        f'<section class="hero" style="--cover:url(/{esc(w["image"])})" aria-labelledby="hero-title">\n'
-        '    <div class="hero-text">\n'
-        f'      <p class="eyebrow">{eyebrow}{status}</p>\n'
-        f'      <h2 id="hero-title">{esc(w["name"])}</h2>\n'
-        f'      <p>{esc(w["description"])}</p>\n'
-        '      <div class="actions">'
-        f'<a class="btn play" href="{esc(w["play_url"])}">{esc(w.get("play_label") or "遊ぶ")}</a>'
-        f'<a class="btn ghost" href="/works/{w["id"]}/">{esc(w.get("guide_label") or "遊び方を見る")}</a></div>\n'
-        '      <dl class="stats">'
-        f'<div><dt>作品</dt><dd>{len(items)}</dd></div>'
-        '<div><dt>登録なし</dt><dd>0円</dd></div>'
-        '<div><dt>ブラウザで</dt><dd>スマホ・PC</dd></div></dl>\n'
-        '    </div>\n'
-        f'    <a class="hero-shot" href="/works/{w["id"]}/" tabindex="-1" aria-hidden="true">{img_html(w).replace(' loading="lazy"', '')}</a>\n'
-        '  </section>'
+        '<section class="showcase" data-showcase aria-roledescription="スライドショー" aria-label="注目の作品">\n'
+        f'    <div class="sc-bg" aria-hidden="true">{"".join(bgs)}</div>\n'
+        '    <div class="sc-inner">\n'
+        + nav
+        + '      <div class="sc-slides" aria-live="off">\n'
+        + "\n".join(slides) + "\n"
+        "      </div>\n"
+        "    </div>\n"
+        + script
+        + "  </section>"
     )
 
 
@@ -439,6 +518,7 @@ def expand_settings(body):
     items = ordered_works(s)
     new_ids = new_work_ids(items)
     body = body.replace("<!-- TOP_LEAD -->", esc(s.get("top_lead", "")))
+    body = body.replace("<!-- WORKS:count -->", str(len(items)))
     body = body.replace("<!-- HERO -->", hero_html(items, new_ids))
     body = body.replace("<!-- WORKS:chips -->", chips_html(s, items))
     body = body.replace("<!-- WORKS:top -->", works_ul(items, card_top, new_ids))
