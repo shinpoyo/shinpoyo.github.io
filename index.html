@@ -39,28 +39,106 @@
   </nav>
 </div></header>
 <main class="top">
-  <section class="hero" style="--cover:url(/assets/img/kana-michi.jpg)" aria-labelledby="hero-title">
-    <div class="hero-text">
-      <p class="eyebrow">いちばん新しい作品</p>
-      <h2 id="hero-title">もじのみち</h2>
-      <p>コースの「？」わくに「こ・へ・し・く」のひらがなを入れて、玉を転がすパズルゲーム。字がそのまま透明な筒の道になり、風車やドミノ、シーソーがつながって植木鉢に花が咲きます。全 6 面、広告なし・ひらがな表示のみ。</p>
-      <div class="actions"><a class="btn play" href="/kana-michi/">遊ぶ</a><a class="btn ghost" href="/works/kana-michi/">遊び方を見る</a></div>
-      <dl class="stats"><div><dt>作品</dt><dd>16</dd></div><div><dt>登録なし</dt><dd>0円</dd></div><div><dt>ブラウザで</dt><dd>スマホ・PC</dd></div></dl>
+  <section class="showcase" data-showcase aria-roledescription="スライドショー" aria-label="注目の作品">
+    <div class="sc-bg" aria-hidden="true"><i class="on" style="--img:url(/assets/img/kana-michi.jpg)"></i><i style="--img:url(/assets/img/hoshi-oyogi.jpg)"></i><i style="--img:url(/assets/img/medal_game.jpg)"></i><i style="--img:url(/assets/img/swipe_deck.jpg)"></i><i style="--img:url(/assets/img/keshikasu.jpg)"></i><i style="--img:url(/assets/img/mashimashida.jpg)"></i></div>
+    <div class="sc-inner">
+      <script>document.documentElement.classList.add('js')</script>
+      <div class="sc-nav">
+        <button type="button" class="sc-toggle" aria-label="自動の切り替えを止める"><span aria-hidden="true"></span></button>
+        <p class="sc-count" aria-hidden="true"><b>01</b> / 06</p>
+        <div class="sc-rail" role="tablist" aria-label="紹介する作品をえらぶ">
+          <button type="button" role="tab" id="sc-tab-1" aria-controls="sc-slide-1" aria-selected="true" tabindex="0" style="--img:url(/assets/img/kana-michi.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">もじのみち</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" role="tab" id="sc-tab-2" aria-controls="sc-slide-2" aria-selected="false" tabindex="-1" style="--img:url(/assets/img/hoshi-oyogi.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">星泳ぎ</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" role="tab" id="sc-tab-3" aria-controls="sc-slide-3" aria-selected="false" tabindex="-1" style="--img:url(/assets/img/medal_game.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">ほしくずプッシャー</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" role="tab" id="sc-tab-4" aria-controls="sc-slide-4" aria-selected="false" tabindex="-1" style="--img:url(/assets/img/swipe_deck.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">SWIPE DECK</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" role="tab" id="sc-tab-5" aria-controls="sc-slide-5" aria-selected="false" tabindex="-1" style="--img:url(/assets/img/keshikasu.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">けしカス</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" role="tab" id="sc-tab-6" aria-controls="sc-slide-6" aria-selected="false" tabindex="-1" style="--img:url(/assets/img/mashimashida.jpg)"><span class="sc-thumb" aria-hidden="true"></span><span class="sc-name">マシマシ打</span><span class="sc-bar" aria-hidden="true"><i></i></span></button>
+        </div>
+      </div>
+      <div class="sc-slides" aria-live="off">
+      <article class="sc-slide on" id="sc-slide-1" role="tabpanel" aria-roledescription="スライド" aria-label="1 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind new">新作</span></p>
+          <h2 class="sc-title">もじのみち</h2>
+          <p class="sc-catch">ひらがなの形が、そのまま玉の道になる。眺めて気持ちいい、子ども向けからくりパズル。</p>
+          <ul class="sc-meta"><li>ひらがなからくりパズル</li><li>タブレット・スマホ横・PC</li></ul>
+          <div class="actions"><a class="btn play" href="/kana-michi/">遊ぶ</a><a class="btn ghost" href="/works/kana-michi/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/kana-michi/" tabindex="-1" aria-hidden="true"><img src="/assets/img/kana-michi.jpg" alt="もじのみちのタイトル画面。5 色の積み木文字のロゴと、弾む黄色い玉ころりん、風車、すず、咲いた花の鉢植えが見える" width="1280" height="720" fetchpriority="high"></a>
+      </article>
+      <article class="sc-slide" id="sc-slide-2" role="tabpanel" aria-roledescription="スライド" aria-label="2 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind new">新作</span><span class="tag wip">ベータ版</span></p>
+          <h2 class="sc-title">星泳ぎ</h2>
+          <p class="sc-catch">錦鯉を導いて、夜空に星座を描く。月明かりの山里を泳ぐ、60秒の和風スコアアタック。</p>
+          <ul class="sc-meta"><li>和風のスコアアタック</li><li>スマホ・PC</li></ul>
+          <div class="actions"><a class="btn play" href="/hoshi-oyogi/">遊ぶ</a><a class="btn ghost" href="/works/hoshi-oyogi/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/hoshi-oyogi/" tabindex="-1" aria-hidden="true"><img src="/assets/img/hoshi-oyogi.jpg" alt="星泳ぎのタイトル画面。満月の夜空を、朱と白の長いひれの錦鯉が泳ぎ、下には灯りのともる山里と鳥居が見える" width="1280" height="720" loading="lazy" fetchpriority="low"></a>
+      </article>
+      <article class="sc-slide" id="sc-slide-3" role="tabpanel" aria-roledescription="スライド" aria-label="3 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind new">新作</span><span class="tag wip">ベータ版</span></p>
+          <h2 class="sc-title">ほしくずプッシャー</h2>
+          <p class="sc-catch">転がしたメダルが、光る穴に入るか、入らないか。ジャラジャラ押し出す、スマホで遊べる 3D メダルゲーム。</p>
+          <ul class="sc-meta"><li>3D メダルプッシャー</li><li>スマホ・PC</li></ul>
+          <div class="actions"><a class="btn play" href="/medal_game/">遊ぶ</a><a class="btn ghost" href="/works/medal_game/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/medal_game/" tabindex="-1" aria-hidden="true"><img src="/assets/img/medal_game.jpg" alt="ほしくずプッシャーの画面 3 枚。STARDUST PUSHER のタイトル、光る輪の穴にメダルが入って「IN!」の文字が出て光の星が液晶へ飛ぶところ、ルーレットで「JACKPOT!!」が出たところ。台には金のメダルがたくさん積もっている" width="1280" height="720" loading="lazy" fetchpriority="low"></a>
+      </article>
+      <article class="sc-slide" id="sc-slide-4" role="tabpanel" aria-roledescription="スライド" aria-label="4 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind new">新作</span><span class="tag wip">プロトタイプ版</span></p>
+          <h2 class="sc-title">SWIPE DECK</h2>
+          <p class="sc-catch">スワイプで仲間を集めて、デートの相手と対決するカードバトル。</p>
+          <ul class="sc-meta"><li>スワイプ×カードバトル</li><li>スマホ・PC</li></ul>
+          <div class="actions"><a class="btn play" href="/swipe_deck/">遊ぶ</a><a class="btn ghost" href="/works/swipe_deck/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/swipe_deck/" tabindex="-1" aria-hidden="true"><img src="/assets/img/swipe_deck.jpg" alt="SWIPE DECKの画面。タイトル、リーダーえらび、出会ったカードを左右にスワイプする画面" width="1280" height="720" loading="lazy" fetchpriority="low"></a>
+      </article>
+      <article class="sc-slide" id="sc-slide-5" role="tabpanel" aria-roledescription="スライド" aria-label="5 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind hot">人気 1 位</span></p>
+          <h2 class="sc-title">けしカス</h2>
+          <p class="sc-catch">消しゴムのカスを育てて、図鑑をうめる放置クリッカー。</p>
+          <ul class="sc-meta"><li>放置クリッカー</li><li>スマホ・PC</li></ul>
+          <div class="actions"><a class="btn play" href="/keshikasu/">遊ぶ</a><a class="btn ghost" href="/works/keshikasu/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/keshikasu/" tabindex="-1" aria-hidden="true"><img src="/assets/img/keshikasu.jpg" alt="けしカスの画面。ノートの上の消しゴムと、にょろにょろのカス" width="1280" height="720" loading="lazy" fetchpriority="low"></a>
+      </article>
+      <article class="sc-slide" id="sc-slide-6" role="tabpanel" aria-roledescription="スライド" aria-label="6 / 6">
+        <div class="sc-text">
+          <p class="sc-eyebrow"><span class="sc-kind hot">人気 2 位</span></p>
+          <h2 class="sc-title">マシマシ打</h2>
+          <p class="sc-catch">山盛りラーメンの「コール」を、ローマ字で即答するタイピングゲーム。</p>
+          <ul class="sc-meta"><li>タイピング</li><li>PC（キーボード必須）</li></ul>
+          <div class="actions"><a class="btn play" href="/mashimashida/">遊ぶ</a><a class="btn ghost" href="/works/mashimashida/">遊び方を見る</a></div>
+        </div>
+        <a class="sc-shot" href="/works/mashimashida/" tabindex="-1" aria-hidden="true"><img src="/assets/img/mashimashida.jpg" alt="マシマシ打のプレイ画面。コール『ヤサイ ニンニクマシ アブラマシマシマシ』をローマ字で打っている" width="1280" height="720" loading="lazy" fetchpriority="low"></a>
+      </article>
+      </div>
     </div>
-    <a class="hero-shot" href="/works/kana-michi/" tabindex="-1" aria-hidden="true"><img src="/assets/img/kana-michi.jpg" alt="もじのみちのタイトル画面。5 色の積み木文字のロゴと、弾む黄色い玉ころりん、風車、すず、咲いた花の鉢植えが見える" width="1280" height="720"></a>
+    <script src="/assets/showcase.js" defer></script>
   </section>
 
   <div class="intro">
-    <h1>shin<span>poyo</span><small>無料で遊べるブラウザゲーム</small></h1>
-    <p class="lead">個人でつくっているブラウザゲームとアプリの置き場です。どれも登録なし・無料で、ブラウザを開けばすぐに遊べます。遊んだ記録は、あなたの端末の中にだけ保存されます。</p>
+    <div class="intro-text">
+      <h1>shin<span>poyo</span><small>無料で遊べるブラウザゲーム</small></h1>
+      <p class="lead">個人でつくっているブラウザゲームとアプリの置き場です。どれも登録なし・無料で、ブラウザを開けばすぐに遊べます。遊んだ記録は、あなたの端末の中にだけ保存されます。</p>
+    </div>
+    <dl class="stats">
+      <div><dt>作品</dt><dd>16</dd></div>
+      <div><dt>登録なし</dt><dd>0円</dd></div>
+      <div><dt>ブラウザで</dt><dd>スマホ・PC</dd></div>
+    </dl>
   </div>
 
-  <div class="sec-head"><h2>作品をさがす</h2><a href="/works/">遊び方やジャンルから探す</a></div>
+  <div class="sec-head"><h2><span class="kicker" aria-hidden="true">ALL GAMES</span>作品をさがす</h2><a href="/works/">遊び方やジャンルから探す</a></div>
   <p class="small muted">直近30日に遊ばれた回数の多い順に並べています。</p>
   <div class="chips" data-filter hidden role="group" aria-label="ジャンルで絞り込む"><button type="button" class="chip" aria-pressed="true" data-cat="">すべて</button><button type="button" class="chip" aria-pressed="false" data-cat="typing">タイピング</button><button type="button" class="chip" aria-pressed="false" data-cat="puzzle">パズル・クイズ</button><button type="button" class="chip" aria-pressed="false" data-cat="table">テーブルゲーム</button><button type="button" class="chip" aria-pressed="false" data-cat="action">アクション</button><button type="button" class="chip" aria-pressed="false" data-cat="strategy">ストラテジー</button><button type="button" class="chip" aria-pressed="false" data-cat="idle">放置・育成</button><button type="button" class="chip" aria-pressed="false" data-cat="kids">子ども向け</button></div>
   <script src="/assets/filter.js" defer></script>
   <ul class="works">
-    <li class="work" data-cat="kids">
+    <li class="work" data-cat="kids" style="--img:url(/assets/img/kana-michi.jpg)">
       <a href="/works/kana-michi/"><img src="/assets/img/kana-michi.jpg" alt="もじのみちのタイトル画面。5 色の積み木文字のロゴと、弾む黄色い玉ころりん、風車、すず、咲いた花の鉢植えが見える" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>もじのみち</h3>
@@ -69,7 +147,7 @@
         <div class="links"><a href="/works/kana-michi/">遊び方を見る</a><a href="/kana-michi/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="action">
+    <li class="work" data-cat="action" style="--img:url(/assets/img/hoshi-oyogi.jpg)">
       <a href="/works/hoshi-oyogi/"><img src="/assets/img/hoshi-oyogi.jpg" alt="星泳ぎのタイトル画面。満月の夜空を、朱と白の長いひれの錦鯉が泳ぎ、下には灯りのともる山里と鳥居が見える" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>星泳ぎ</h3>
@@ -78,7 +156,7 @@
         <div class="links"><a href="/works/hoshi-oyogi/">遊び方を見る</a><a href="/hoshi-oyogi/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="action">
+    <li class="work" data-cat="action" style="--img:url(/assets/img/medal_game.jpg)">
       <a href="/works/medal_game/"><img src="/assets/img/medal_game.jpg" alt="ほしくずプッシャーの画面 3 枚。STARDUST PUSHER のタイトル、光る輪の穴にメダルが入って「IN!」の文字が出て光の星が液晶へ飛ぶところ、ルーレットで「JACKPOT!!」が出たところ。台には金のメダルがたくさん積もっている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>ほしくずプッシャー</h3>
@@ -87,7 +165,7 @@
         <div class="links"><a href="/works/medal_game/">遊び方を見る</a><a href="/medal_game/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="strategy">
+    <li class="work" data-cat="strategy" style="--img:url(/assets/img/swipe_deck.jpg)">
       <a href="/works/swipe_deck/"><img src="/assets/img/swipe_deck.jpg" alt="SWIPE DECKの画面。タイトル、リーダーえらび、出会ったカードを左右にスワイプする画面" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>SWIPE DECK</h3>
@@ -96,7 +174,7 @@
         <div class="links"><a href="/works/swipe_deck/">遊び方を見る</a><a href="/swipe_deck/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="idle">
+    <li class="work" data-cat="idle" style="--img:url(/assets/img/keshikasu.jpg)">
       <a href="/works/keshikasu/"><img src="/assets/img/keshikasu.jpg" alt="けしカスの画面。ノートの上の消しゴムと、にょろにょろのカス" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>けしカス</h3>
@@ -105,7 +183,7 @@
         <div class="links"><a href="/works/keshikasu/">遊び方を見る</a><a href="/keshikasu/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="typing">
+    <li class="work" data-cat="typing" style="--img:url(/assets/img/mashimashida.jpg)">
       <a href="/works/mashimashida/"><img src="/assets/img/mashimashida.jpg" alt="マシマシ打のプレイ画面。コール『ヤサイ ニンニクマシ アブラマシマシマシ』をローマ字で打っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>マシマシ打</h3>
@@ -114,7 +192,7 @@
         <div class="links"><a href="/works/mashimashida/">遊び方を見る</a><a href="/mashimashida/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="strategy">
+    <li class="work" data-cat="strategy" style="--img:url(/assets/img/alchemerge-defense.jpg)">
       <a href="/works/alchemerge-defense/"><img src="/assets/img/alchemerge-defense.jpg" alt="アルケマージ・ディフェンスの画面。新しい元素を見つけた場面、塔が敵を攻撃する戦闘、錬金図鑑" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>アルケマージ・ディフェンス</h3>
@@ -123,7 +201,7 @@
         <div class="links"><a href="/works/alchemerge-defense/">遊び方を見る</a><a href="/alchemerge_defense/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="action">
+    <li class="work" data-cat="action" style="--img:url(/assets/img/michiwo.jpg)">
       <a href="/works/michiwo/"><img src="/assets/img/michiwo.jpg" alt="ゆずれの画面。歩道で両手を広げた自分に、向かいの急ぐサラリーマンが「うわっ、回り込む！」と言っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>ゆずれ ～歩道の覇王に俺はなる～</h3>
@@ -132,7 +210,7 @@
         <div class="links"><a href="/works/michiwo/">遊び方を見る</a><a href="/michiwo/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="table">
+    <li class="work" data-cat="table" style="--img:url(/assets/img/sis-othello.jpg)">
       <a href="/works/reversi-with-sis/"><img src="/assets/img/sis-othello.jpg" alt="ねーちゃんとオセロの画面。姉ちゃんの顔とイライラ度のバー、オセロ盤、ちゃぶ台返しの場面" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>ねーちゃんとオセロ</h3>
@@ -141,7 +219,7 @@
         <div class="links"><a href="/works/reversi-with-sis/">遊び方を見る</a><a href="/Reversi-with-Sis/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="strategy">
+    <li class="work" data-cat="strategy" style="--img:url(/assets/img/mao.jpg)">
       <a href="/works/mao/"><img src="/assets/img/mao.jpg" alt="勇者に攻められる魔王城ですが、昼は普通に営業していますの画面。5 階建ての魔王城で魔物たちが働き、トラブルの吹き出しが出ている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>勇者に攻められる魔王城ですが、昼は普通に営業しています</h3>
@@ -150,7 +228,7 @@
         <div class="links"><a href="/works/mao/">遊び方を見る</a><a href="/mao/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="action">
+    <li class="work" data-cat="action" style="--img:url(/assets/img/ippo.jpg)">
       <a href="/works/ippo/"><img src="/assets/img/ippo.jpg" alt="あと一歩の画面。朝の苔の庭で、赤いマフラーの白い精霊が崖の直前で跳び「ギリギリ！」と出ている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>あと一歩</h3>
@@ -159,7 +237,7 @@
         <div class="links"><a href="/works/ippo/">遊び方を見る</a><a href="/ippo/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="puzzle">
+    <li class="work" data-cat="puzzle" style="--img:url(/assets/img/haru-nechan-quiz.jpg)">
       <a href="/works/haru-nechan-quiz/"><img src="/assets/img/haru-nechan-quiz.jpg" alt="はるしねーちゃんの画面。ねーちゃんの立ち絵と、答え合わせの画面、嘘図鑑" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>はるしねーちゃん</h3>
@@ -168,7 +246,7 @@
         <div class="links"><a href="/works/haru-nechan-quiz/">遊び方を見る</a><a href="/haru_nechan_quiz_app/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="puzzle">
+    <li class="work" data-cat="puzzle" style="--img:url(/assets/img/smudge.jpg)">
       <a href="/works/smudge/"><img src="/assets/img/smudge.jpg" alt="SMUDGE の盤面。点の並んだガラスに、指でなぞった跡が光って残っている" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>SMUDGE</h3>
@@ -177,7 +255,7 @@
         <div class="links"><a href="/works/smudge/">遊び方を見る</a><a href="/smudge/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="strategy">
+    <li class="work" data-cat="strategy" style="--img:url(/assets/img/tsumekomi.jpg)">
       <a href="/works/tsumekomi/"><img src="/assets/img/tsumekomi.jpg" alt="つめこみ戦記の画面。タイトル、短剣と盾をカバンに並べた準備画面、ゴブリンとの戦闘" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>つめこみ戦記</h3>
@@ -186,7 +264,7 @@
         <div class="links"><a href="/works/tsumekomi/">遊び方を見る</a><a href="/tsumekomi/">遊ぶ</a></div>
       </div>
     </li>
-    <li class="work" data-cat="kids">
+    <li class="work" data-cat="kids" style="--img:url(/assets/img/mogumogu-camera.jpg)">
       <a href="/works/mogumogu-camera/"><img src="/assets/img/mogumogu-camera.jpg" alt="もぐもぐカメラの画面。はじめの画面、燃料がたまっていくロケット、発射の場面" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>もぐもぐカメラ</h3>
@@ -195,7 +273,7 @@
         <div class="links"><a href="/works/mogumogu-camera/">使い方を見る</a><a href="/mogumogu-camera/">開く</a></div>
       </div>
     </li>
-    <li class="work" data-cat="action">
+    <li class="work" data-cat="action" style="--img:url(/assets/img/bullet-reflector.jpg)">
       <a href="/works/bullet-reflector/"><img src="/assets/img/bullet-reflector.jpg" alt="Bullet Reflector の画面。弾が壁で跳ね返る戦闘画面と操作説明" width="1280" height="720" loading="lazy"></a>
       <div class="body">
         <h3>Bullet Reflector</h3>
@@ -208,7 +286,7 @@
 
   <aside class="ad" data-ad hidden aria-label="広告"><p>広告</p></aside>
 
-  <div class="sec-head"><h2>毎日のおたのしみ</h2></div>
+  <div class="sec-head"><h2><span class="kicker" aria-hidden="true">DAILY</span>毎日のおたのしみ</h2></div>
   <ul class="daily">
     <li><a href="/works/haru-nechan-quiz/"><span class="ico" aria-hidden="true">🧠</span><strong>はるしねーちゃん「今日の7問」</strong><span class="small muted">毎日0時に変わる、みんな共通の7問。今日は何問見破れる？</span></a></li>
     <li><a href="/works/keshikasu/"><span class="ico" aria-hidden="true">🎁</span><strong>けしカス「きょうのごほうび」</strong><span class="small muted">毎日遊ぶと、ごほうびが大きくなります。</span></a></li>
@@ -217,7 +295,7 @@
 
   <div class="cols2">
     <section>
-      <div class="sec-head"><h2>新しい記事</h2><a href="/articles/">すべて見る</a></div>
+      <div class="sec-head"><h2><span class="kicker" aria-hidden="true">ARTICLES</span>新しい記事</h2><a href="/articles/">すべて見る</a></div>
       <ul class="news">
   <li><time datetime="2026-10-27">2026.10.27</time><span><a href="/articles/romaji/">ローマ字入力で迷いやすい文字の打ち方 — 「ん」「っ」「ゃ」からカタカナ語まで（確認ツール付き）</a><br><span class="small muted">「ん」「っ」「ゃ」やカタカナ語の打ち方のまとめ。打ったローマ字の区切られ方と、言葉のいちばん短い打ち方をその場で確かめられるツール付き。</span></span></li>
   <li><time datetime="2026-10-26">2026.10.26</time><span><a href="/articles/why-i-make-games/">ゲームを作るようになったわけ — 風船タップから、ラーメンとオセロまで</a><br><span class="small muted">AIエージェントで作った風船ゲームから、ラーメン・消しゴム・パターンロック・縛りプレイまで。作品ごとの「作ったきっかけ」。</span></span></li>
@@ -225,7 +303,7 @@
 </ul>
     </section>
     <section>
-      <div class="sec-head"><h2>ブログ</h2><a href="/blog/">すべて見る</a></div>
+      <div class="sec-head"><h2><span class="kicker" aria-hidden="true">BLOG</span>ブログ</h2><a href="/blog/">すべて見る</a></div>
       <p class="small muted">「しんぽよの開発メモ」。作っている途中のことや、出た数字・かかったお金を、そのまま書いている日記です。</p>
       <ul class="news">
   <li><time datetime="2026-12-10">2026.12.10</time><span><a href="/blog/2026-12-10-shorts-sequel.html">【第3回】ショート動画自動化その後――再生13,549回、収益0円の現在地</a><br><span class="small muted">ショート動画45本のその後。毎朝1本の自動生産と翌朝の自動投稿、日英2本体制、28日間で再生13,549回と英語版の伸び悩み、楽天アフィリエイトの失敗まで。収益は依然0円です。</span></span></li>
@@ -235,7 +313,7 @@
     </section>
   </div>
 
-  <div class="sec-head"><h2>お知らせ</h2></div>
+  <div class="sec-head"><h2><span class="kicker" aria-hidden="true">NEWS</span>お知らせ</h2><a href="/news/">過去のお知らせ</a></div>
   <ul class="news">
     <li><time datetime="2026-12-07">2026.12.07</time><span><a href="/works/michiwo/">ゆずれ</a>に、むずかしさ（3 段階）と新しい遊び方「エンドレス」「100人行列」を追加しました。100 人がずらっと並んで来る行列を、まとめて避けさせましょう。</span></li>
     <li><time datetime="2026-12-06">2026.12.06</time><span>「絶対に道を譲るな！」のタイトルが<a href="/works/michiwo/">ゆずれ ～歩道の覇王に俺はなる～</a>に決まりました。</span></li>
@@ -243,19 +321,26 @@
     <li><time datetime="2026-12-05">2026.12.05</time><span>新しい作品、<a href="/works/michiwo/">絶対に道を譲るな！</a>（プロトタイプ版）を掲載しました。自分は一歩も引かず、変な行動と駆け引きで、向かいから来る人に道を譲らせるゲームです。</span></li>
     <li><time datetime="2026-12-05">2026.12.05</time><span>新しい作品、<a href="/works/ippo/">あと一歩</a>を掲載しました。タップひとつで跳び、障害物の直前でギリギリに跳ぶほど歩数が戻る、ワンボタンのアクションです。</span></li>
   </ul>
-  <p class="small"><a href="/news/">過去のお知らせを見る</a></p>
 
   <aside class="ad" data-ad hidden aria-label="広告"><p>広告</p></aside>
+  <script src="/assets/reveal.js" defer></script>
 </main>
 <footer class="site-footer"><div class="inner">
-  <span>© 2026 shinpoyo. All rights reserved.</span>
+  <div class="foot-brand">
+    <a class="brand" href="/">shin<span>poyo</span></a>
+    <p>無料で遊べるブラウザゲーム。登録なしで、ブラウザを開けばすぐに遊べます。</p>
+  </div>
   <nav aria-label="フッターメニュー">
+    <a href="/works/">作品</a>
+    <a href="/articles/">記事</a>
     <a href="/blog/">ブログ</a>
+    <a href="/news/">お知らせ</a>
     <a href="/about/">このサイトについて</a>
     <a href="/privacy/">プライバシーポリシー</a>
     <a href="/contact/">お問い合わせ</a>
     <a href="https://github.com/shinpoyo">GitHub</a>
   </nav>
+  <p class="copy">© 2026 shinpoyo. All rights reserved.</p>
 </div></footer>
 <script src="/ads.js"></script>
 <script src="/assets/plays.js" data-games="{&quot;/mashimashida/&quot;:&quot;mashimashida&quot;,&quot;/Reversi-with-Sis/&quot;:&quot;reversi-with-sis&quot;,&quot;/keshikasu/&quot;:&quot;keshikasu&quot;,&quot;/haru_nechan_quiz_app/&quot;:&quot;haru-nechan-quiz&quot;,&quot;/Bullet-Reflector/&quot;:&quot;bullet-reflector&quot;,&quot;/alchemerge_defense/&quot;:&quot;alchemerge-defense&quot;,&quot;/mogumogu-camera/&quot;:&quot;mogumogu-camera&quot;,&quot;/tsumekomi/&quot;:&quot;tsumekomi&quot;,&quot;/mao/&quot;:&quot;mao&quot;,&quot;/ippo/&quot;:&quot;ippo&quot;,&quot;/smudge/&quot;:&quot;smudge&quot;,&quot;/michiwo/&quot;:&quot;michiwo&quot;,&quot;/swipe_deck/&quot;:&quot;swipe_deck&quot;,&quot;/hoshi-oyogi/&quot;:&quot;hoshi-oyogi&quot;,&quot;/kana-michi/&quot;:&quot;kana-michi&quot;,&quot;/medal_game/&quot;:&quot;medal_game&quot;}" defer></script>
