@@ -1,0 +1,130 @@
+[
+ {
+  "id": "medal_game",
+  "name": "ほしくずプッシャー",
+  "show": true,
+  "page": "https://shinpoyo.com/works/medal_game/",
+  "play": "https://shinpoyo.com/medal_game/",
+  "image": "https://shinpoyo.com/assets/img/medal_game.jpg"
+ },
+ {
+  "id": "kana-michi",
+  "name": "もじのみち",
+  "show": true,
+  "page": "https://shinpoyo.com/works/kana-michi/",
+  "play": "https://shinpoyo.com/kana-michi/",
+  "image": "https://shinpoyo.com/assets/img/kana-michi.jpg"
+ },
+ {
+  "id": "hoshi-oyogi",
+  "name": "星泳ぎ",
+  "show": true,
+  "page": "https://shinpoyo.com/works/hoshi-oyogi/",
+  "play": "https://shinpoyo.com/hoshi-oyogi/",
+  "image": "https://shinpoyo.com/assets/img/hoshi-oyogi.jpg"
+ },
+ {
+  "id": "swipe_deck",
+  "name": "SWIPE DECK",
+  "show": true,
+  "page": "https://shinpoyo.com/works/swipe_deck/",
+  "play": "https://shinpoyo.com/swipe_deck/",
+  "image": "https://shinpoyo.com/assets/img/swipe_deck.jpg"
+ },
+ {
+  "id": "mashimashida",
+  "name": "マシマシ打",
+  "show": true,
+  "page": "https://shinpoyo.com/works/mashimashida/",
+  "play": "https://shinpoyo.com/mashimashida/",
+  "image": "https://shinpoyo.com/assets/img/mashimashida.jpg"
+ },
+ {
+  "id": "keshikasu",
+  "name": "けしカス",
+  "show": true,
+  "page": "https://shinpoyo.com/works/keshikasu/",
+  "play": "https://shinpoyo.com/keshikasu/",
+  "image": "https://shinpoyo.com/assets/img/keshikasu.jpg"
+ },
+ {
+  "id": "alchemerge-defense",
+  "name": "アルケマージ・ディフェンス",
+  "show": true,
+  "page": "https://shinpoyo.com/works/alchemerge-defense/",
+  "play": "https://shinpoyo.com/alchemerge_defense/",
+  "image": "https://shinpoyo.com/assets/img/alchemerge-defense.jpg"
+ },
+ {
+  "id": "smudge",
+  "name": "SMUDGE",
+  "show": true,
+  "page": "https://shinpoyo.com/works/smudge/",
+  "play": "https://shinpoyo.com/smudge/",
+  "image": "https://shinpoyo.com/assets/img/smudge.jpg"
+ },
+ {
+  "id": "reversi-with-sis",
+  "name": "ねーちゃんとオセロ",
+  "show": true,
+  "page": "https://shinpoyo.com/works/reversi-with-sis/",
+  "play": "https://shinpoyo.com/Reversi-with-Sis/",
+  "image": "https://shinpoyo.com/assets/img/sis-othello.jpg"
+ },
+ {
+  "id": "haru-nechan-quiz",
+  "name": "はるしねーちゃん",
+  "show": true,
+  "page": "https://shinpoyo.com/works/haru-nechan-quiz/",
+  "play": "https://shinpoyo.com/haru_nechan_quiz_app/",
+  "image": "https://shinpoyo.com/assets/img/haru-nechan-quiz.jpg"
+ },
+ {
+  "id": "bullet-reflector",
+  "name": "Bullet Reflector",
+  "show": true,
+  "page": "https://shinpoyo.com/works/bullet-reflector/",
+  "play": "https://shinpoyo.com/Bullet-Reflector/",
+  "image": "https://shinpoyo.com/assets/img/bullet-reflector.jpg"
+ },
+ {
+  "id": "michiwo",
+  "name": "ゆずれ ～歩道の覇王に俺はなる～",
+  "show": true,
+  "page": "https://shinpoyo.com/works/michiwo/",
+  "play": "https://shinpoyo.com/michiwo/",
+  "image": "https://shinpoyo.com/assets/img/michiwo.jpg"
+ },
+ {
+  "id": "ippo",
+  "name": "あと一歩",
+  "show": true,
+  "page": "https://shinpoyo.com/works/ippo/",
+  "play": "https://shinpoyo.com/ippo/",
+  "image": "https://shinpoyo.com/assets/img/ippo.jpg"
+ },
+ {
+  "id": "mao",
+  "name": "勇者に攻められる魔王城ですが、昼は普通に営業しています",
+  "show": true,
+  "page": "https://shinpoyo.com/works/mao/",
+  "play": "https://shinpoyo.com/mao/",
+  "image": "https://shinpoyo.com/assets/img/mao.jpg"
+ },
+ {
+  "id": "tsumekomi",
+  "name": "つめこみ戦記",
+  "show": true,
+  "page": "https://shinpoyo.com/works/tsumekomi/",
+  "play": "https://shinpoyo.com/tsumekomi/",
+  "image": "https://shinpoyo.com/assets/img/tsumekomi.jpg"
+ },
+ {
+  "id": "mogumogu-camera",
+  "name": "もぐもぐカメラ",
+  "show": true,
+  "page": "https://shinpoyo.com/works/mogumogu-camera/",
+  "play": "https://shinpoyo.com/mogumogu-camera/",
+  "image": "https://shinpoyo.com/assets/img/mogumogu-camera.jpg"
+ }
+]

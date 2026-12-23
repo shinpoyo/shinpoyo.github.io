@@ -45,6 +45,7 @@ python3 _tools/make_icons.py   # アイコン（favicon.ico など）を作り�
 - 構造化データ（JSON-LD）・パンくず・sitemap の lastmod・記事のシェアリンクは自動で付く。作品ページは `game_url:` `genre:` を書くと作品（VideoGame）として扱われる
 - 新作は `_data/site.json`（管理ページの「新作の期限」）に `new_until: YYYY-MM-DD` を書くと、その日まで一覧の先頭に「新作」の札つきで並ぶ（遊ばれた回数の順より優先。毎日の自動並べ替えで外れる）
 - トップの一番上では、一覧の上から 6 作品（新作 → 遊ばれた回数の多い順）が順番に切り替わる（`HERO_MAX`・`assets/showcase.js`。[docs/site-settings.md](docs/site-settings.md)）
+- 作品ごとの遊ばれた回数（直近 90 日・日ごと）は、自分用のページ https://api.shinpoyo.com/admin/plays で見る（管理用の合言葉が要る。ページは shinpoyo/mashimashida の `worker/`）。作品名と画像は、ビルドが書き出す `works.json` から読む
 - 子ども向けなど広告を置かない作品ページは `ads: none`
 - 作品ページに `<div class="game-embed">`（iframe）を書くと、ビルドでページの一番上に移り、「ここを押して遊ぶ」の表紙が付く（押すまでゲームは読み込まない。`assets/game-embed.js`）
 

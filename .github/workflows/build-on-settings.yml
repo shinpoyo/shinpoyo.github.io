@@ -29,13 +29,13 @@ jobs:
         run: python3 _tools/build.py
       - name: 変わっていたらコミット
         run: |
-          if git diff --quiet -- '*.html' sitemap.xml feed.xml; then
+          if git diff --quiet -- '*.html' sitemap.xml feed.xml works.json; then
             echo "ページは変わっていません"
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add sitemap.xml feed.xml -- '*.html'
+          git add sitemap.xml feed.xml works.json -- '*.html'
           git commit -m 'サイトの設定をページに反映する（自動）'
           for i in 1 2 3; do
             git push origin HEAD:main && exit 0

@@ -32,6 +32,8 @@
     `<!-- WORKS:count -->` 載せている作品の数に置き換わる
   - 並びは「新作（new_until が今日以降）→ sort が plays なら遊ばれた回数の多い順、manual なら works に書いた順」。show が false の作品は一覧・ほかの作品に出さない
 - 「遊ぶ」のリンクや作品ページに埋め込んだゲームが使われると、`/assets/plays.js` が api.shinpoyo.com に1回数えて送る
+- works.json に作品の一覧（id・名前・画像・URL）を書き出す。自分用の「遊ばれた回数」のページ
+  （https://api.shinpoyo.com/admin/plays）が、作品名と画像を出すために読む
 - `_` で始まるフォルダは GitHub Pages（Jekyll）で公開されない
 """
 from pathlib import Path
@@ -733,6 +735,25 @@ def main():
     (ROOT / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
     print("wrote sitemap.xml")
     write_feed(articles)
+    write_works_json()
+
+
+def write_works_json():
+    """作品の一覧。自分用の「遊ばれた回数」のページ（api.shinpoyo.com/admin/plays）が作品名と画像を出すために読む。
+    サイトに出している情報だけを入れる（回数は入れない）"""
+    works = [
+        {
+            "id": w["id"],
+            "name": w["name"],
+            "show": w.get("show", True),
+            "page": f'{SITE}works/{w["id"]}/',
+            "play": SITE + w["play_url"].lstrip("/"),
+            "image": SITE + w["image"],
+        }
+        for w in load_settings()["works"]
+    ]
+    (ROOT / "works.json").write_text(json.dumps(works, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print("wrote works.json")
 
 
 def write_feed(articles):

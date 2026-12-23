@@ -49,12 +49,12 @@ jobs:
         if: steps.fetch.outputs.ok == 'true' || steps.blog.outputs.ok == 'true'
         run: |
           python3 _tools/build.py > /dev/null
-          if git diff --quiet -- '*.html' sitemap.xml _data/blog.json; then
+          if git diff --quiet -- '*.html' sitemap.xml works.json _data/blog.json; then
             echo "並びもブログも変わっていません"
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add _data/plays.json _data/blog.json sitemap.xml -- '*.html'
+          git add _data/plays.json _data/blog.json sitemap.xml works.json -- '*.html'
           git commit -m '作品一覧の並びとブログの記事を更新する（自動）'
           git push origin HEAD:main

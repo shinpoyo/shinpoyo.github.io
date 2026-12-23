@@ -23,6 +23,7 @@
   - 書き出し方はゲームのリポジトリ直下の `game.json`。書き方は `_tools/deliver_game.py` の先頭
   - 表示名がゲーム・作品一覧・紹介ページで食い違っていると、配達のときに警告が出る
 - マシマシ打の API（api.shinpoyo.com）は、shinpoyo/mashimashida の `deploy-worker.yml` が Cloudflare に公開する
+  - 遊ばれた回数を見る自分用のページ https://api.shinpoyo.com/admin/plays もそこにある（合言葉は mashimashida の秘密の値 `RANKING_ADMIN_TOKEN` と同じ）。作品名と画像は、ここのビルドが書き出す `works.json` から読む
 - サイトのページは、`_src` を直したら必ず `python3 _tools/build.py` を実行し、書き出された HTML も一緒にコミットする
 - `.github/workflows/build-on-settings.yml`：`_data/site.json` が変わると書き出し直す
 - `.github/workflows/sort-works-by-plays.yml`：毎日、遊ばれた回数（api.shinpoyo.com）で並べ替える
