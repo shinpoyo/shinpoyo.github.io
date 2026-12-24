@@ -1,5 +1,13 @@
 [
  {
+  "id": "saraba_kappa",
+  "name": "さらば河童",
+  "show": true,
+  "page": "https://shinpoyo.com/works/saraba_kappa/",
+  "play": "https://shinpoyo.com/saraba_kappa/",
+  "image": "https://shinpoyo.com/assets/img/saraba_kappa.jpg"
+ },
+ {
   "id": "juunishi",
   "name": "十二支、解散。",
   "show": true,
