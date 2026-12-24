@@ -1,5 +1,13 @@
 [
  {
+  "id": "juunishi",
+  "name": "十二支、解散。",
+  "show": true,
+  "page": "https://shinpoyo.com/works/juunishi/",
+  "play": "https://shinpoyo.com/juunishi/",
+  "image": "https://shinpoyo.com/assets/img/juunishi.jpg"
+ },
+ {
   "id": "medal_game",
   "name": "ほしくずプッシャー",
   "show": true,
