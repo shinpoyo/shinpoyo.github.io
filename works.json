@@ -8,22 +8,6 @@
   "image": "https://shinpoyo.com/assets/img/juunishi.jpg"
  },
  {
-  "id": "medal_game",
-  "name": "ほしくずプッシャー",
-  "show": true,
-  "page": "https://shinpoyo.com/works/medal_game/",
-  "play": "https://shinpoyo.com/medal_game/",
-  "image": "https://shinpoyo.com/assets/img/medal_game.jpg"
- },
- {
-  "id": "kana-michi",
-  "name": "もじのみち",
-  "show": true,
-  "page": "https://shinpoyo.com/works/kana-michi/",
-  "play": "https://shinpoyo.com/kana-michi/",
-  "image": "https://shinpoyo.com/assets/img/kana-michi.jpg"
- },
- {
   "id": "swipe_deck",
   "name": "SWIPE DECK",
   "show": true,
