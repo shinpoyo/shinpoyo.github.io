@@ -16,14 +16,6 @@
   "image": "https://shinpoyo.com/assets/img/kana-michi.jpg"
  },
  {
-  "id": "hoshi-oyogi",
-  "name": "星泳ぎ",
-  "show": true,
-  "page": "https://shinpoyo.com/works/hoshi-oyogi/",
-  "play": "https://shinpoyo.com/hoshi-oyogi/",
-  "image": "https://shinpoyo.com/assets/img/hoshi-oyogi.jpg"
- },
- {
   "id": "swipe_deck",
   "name": "SWIPE DECK",
   "show": true,
