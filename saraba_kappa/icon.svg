@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>さらば河童</title>
+<rect width="64" height="64" rx="13" fill="#efe4cc"/>
+<path d="M0 47c6-7 13-7 19-2s11 5 17 0 14-7 28 2v4a13 13 0 0 1-13 13H13A13 13 0 0 1 0 51z" fill="#2a63a0"/>
+<ellipse cx="32" cy="39" rx="21" ry="18.500" fill="#67a24b" stroke="#231f1c" stroke-width="3"/>
+<path d="M32 9C17 9 7.500 17 6.500 29.500L4 38l8-3.500 1.500 7 5.500-7.500 4 6 4.500-7 4.500 6.500 4.500-6.500 4.500 7 4-6 5.500 7.500 1.500-7 8 3.500-2.500-8.500C56.500 17 47 9 32 9z" fill="#26332a" stroke="#231f1c" stroke-width="2" stroke-linejoin="round"/>
+<ellipse cx="32" cy="17" rx="15" ry="7.600" fill="#f8f4e8" stroke="#231f1c" stroke-width="2.600"/>
+<ellipse cx="32" cy="16.800" rx="10.400" ry="4.500" fill="#3f86cc"/><ellipse cx="28.500" cy="15.600" rx="4" ry="1.200" fill="#f8f4e8"/>
+<circle cx="21.500" cy="43.500" r="3.400" fill="#231f1c"/><circle cx="42.500" cy="43.500" r="3.400" fill="#231f1c"/>
+<path d="M21.500 50.500c3-6.500 18-6.500 21 0-2 6.500-19 6.500-21 0z" fill="#f0b22c" stroke="#231f1c" stroke-width="2.600" stroke-linejoin="round"/>
+</svg>
