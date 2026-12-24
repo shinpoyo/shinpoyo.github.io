@@ -86,28 +86,6 @@
       "save": "端末のブラウザ内"
     },
     {
-      "id": "hoshi-oyogi",
-      "name": "星泳ぎ",
-      "show": true,
-      "category": "action",
-      "status": "ベータ版",
-      "new_until": "2026-12-28",
-      "catch": "錦鯉を導いて、夜空に星座を描く。月明かりの山里を泳ぐ、60秒の和風スコアアタック。",
-      "description": "指やマウスで錦鯉を導き、光る金の星を5個つないで星座を作るゲーム。紫の棘玉を避けながら、60秒で3つの星座を目指します。星を続けて取るほど点が伸び、達成後も時間いっぱいまでスコアを競えます。",
-      "tags": [
-        "和風幻想",
-        "スマホ・PC"
-      ],
-      "image": "assets/img/hoshi-oyogi.jpg",
-      "alt": "星泳ぎのタイトル画面。満月の夜空を、朱と白の長いひれの錦鯉が泳ぎ、下には灯りのともる山里と鳥居が見える",
-      "play_url": "/hoshi-oyogi/",
-      "play_label": "遊ぶ",
-      "guide_label": "遊び方を見る",
-      "genre": "和風のスコアアタック",
-      "device": "スマホ・PC",
-      "save": "端末のブラウザ内"
-    },
-    {
       "id": "swipe_deck",
       "name": "SWIPE DECK",
       "show": true,
