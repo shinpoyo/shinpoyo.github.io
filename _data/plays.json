@@ -1,11 +1,11 @@
 {
   "days": 30,
-  "from": "2026-11-25",
-  "to": "2026-12-24",
+  "from": "2026-11-26",
+  "to": "2026-12-25",
   "games": [
     {
       "game": "keshikasu",
-      "plays": 45
+      "plays": 47
     },
     {
       "game": "mashimashida",
@@ -16,12 +16,12 @@
       "plays": 10
     },
     {
-      "game": "alchemerge-defense",
+      "game": "michiwo",
       "plays": 9
     },
     {
-      "game": "michiwo",
-      "plays": 9
+      "game": "alchemerge-defense",
+      "plays": 8
     },
     {
       "game": "mao",
@@ -45,7 +45,7 @@
     },
     {
       "game": "smudge",
-      "plays": 5
+      "plays": 4
     },
     {
       "game": "tsumekomi",
@@ -57,6 +57,10 @@
     },
     {
       "game": "bullet-reflector",
+      "plays": 1
+    },
+    {
+      "game": "juunishi",
       "plays": 1
     }
   ]
