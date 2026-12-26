@@ -2,10 +2,12 @@
 ================================
 
 書体（画面に出る字だけを抜き出して、WOFF2 にしています）
-  fonts/boku.woff2・fonts/boku-latin.woff2     Yuji Boku   （佑字 朴）
-  fonts/syuku.woff2・fonts/syuku-latin.woff2   Yuji Syuku  （佑字 粛）
-  どちらも Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
-  SIL Open Font License 1.1 です。全文を下にのせます。
+  fonts/boku.woff2・fonts/boku-latin.woff2     Yuji Boku     （佑字 朴）
+  fonts/syuku.woff2・fonts/syuku-latin.woff2   Yuji Syuku    （佑字 粛）
+  fonts/fude-latin.woff2                       Caveat Brush  （英語の見出し）
+  Yuji Boku・Yuji Syuku は Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+  Caveat Brush は Copyright 2015 Google Inc. All Rights Reserved.
+  いずれも SIL Open Font License 1.1 です。全文を下にのせます。
 
 3Dの表示
   three.js  Copyright © 2010-2026 three.js authors  MIT License。全文を下にのせます。
@@ -14,9 +16,10 @@
 
 
 --------------------------------
-SIL Open Font License 1.1（Yuji Boku・Yuji Syuku）
+SIL Open Font License 1.1（Yuji Boku・Yuji Syuku・Caveat Brush）
 --------------------------------
 Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+Copyright 2015 Google Inc. All Rights Reserved.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
