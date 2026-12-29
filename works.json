@@ -1,5 +1,13 @@
 [
  {
+  "id": "towerofmao",
+  "name": "転生スライムの逆襲",
+  "show": true,
+  "page": "https://shinpoyo.com/works/towerofmao/",
+  "play": "https://shinpoyo.com/towerofmao/",
+  "image": "https://shinpoyo.com/assets/img/towerofmao.jpg"
+ },
+ {
   "id": "saraba_kappa",
   "name": "さらば河童",
   "show": true,
