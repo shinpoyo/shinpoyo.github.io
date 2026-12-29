@@ -1,15 +1,15 @@
 {
   "days": 30,
-  "from": "2026-11-29",
-  "to": "2026-12-28",
+  "from": "2026-11-30",
+  "to": "2026-12-29",
   "games": [
     {
       "game": "keshikasu",
-      "plays": 49
+      "plays": 50
     },
     {
       "game": "mashimashida",
-      "plays": 35
+      "plays": 34
     },
     {
       "game": "michiwo",
@@ -48,11 +48,11 @@
       "plays": 4
     },
     {
-      "game": "tsumekomi",
-      "plays": 4
+      "game": "smudge",
+      "plays": 3
     },
     {
-      "game": "smudge",
+      "game": "tsumekomi",
       "plays": 3
     },
     {
