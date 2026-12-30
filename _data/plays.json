@@ -1,7 +1,7 @@
 {
   "days": 30,
-  "from": "2026-12-01",
-  "to": "2026-12-30",
+  "from": "2026-12-02",
+  "to": "2026-12-31",
   "games": [
     {
       "game": "keshikasu",
@@ -9,7 +9,7 @@
     },
     {
       "game": "mashimashida",
-      "plays": 34
+      "plays": 32
     },
     {
       "game": "michiwo",
@@ -33,7 +33,7 @@
     },
     {
       "game": "haru-nechan-quiz",
-      "plays": 7
+      "plays": 6
     },
     {
       "game": "kana-michi",
@@ -49,11 +49,7 @@
     },
     {
       "game": "towerofmao",
-      "plays": 3
-    },
-    {
-      "game": "tsumekomi",
-      "plays": 3
+      "plays": 4
     },
     {
       "game": "hoshi-oyogi",
@@ -61,6 +57,10 @@
     },
     {
       "game": "smudge",
+      "plays": 2
+    },
+    {
+      "game": "tsumekomi",
       "plays": 2
     },
     {
