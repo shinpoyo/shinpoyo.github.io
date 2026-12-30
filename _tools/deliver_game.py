@@ -14,10 +14,14 @@
 置いた <id>/ には version.json（中身から作った版）を置き、index.html に「新しい版のお知らせ」を足す。
 
 使い方：
-  python3 _tools/deliver_game.py <ゲームのリポジトリのフォルダ> [--test] [--no-place]
+  python3 _tools/deliver_game.py <ゲームのリポジトリのフォルダ> [--test] [--no-place | --out <フォルダ>]
+  python3 _tools/deliver_game.py <ゲームのリポジトリのフォルダ> --built <フォルダ>
   --test      … テストも実行する
   --no-place  … 書き出して確かめるだけで、<id>/ には置かない（プルリクエストの確認用）
+  --out       … <id>/ の代わりに、新しいフォルダに書き出す（deliver-game.yml の1段目。サイトに書き込む鍵を持たない）
+  --built     … --out で書き出したものを <id>/ に置くだけ。ゲームのコードは動かさない（2段目。鍵を持っている）
 """
+import argparse
 import json
 import os
 import shutil
@@ -82,11 +86,8 @@ def run(cmd, cwd, env=None):
     subprocess.run(cmd, shell=True, cwd=cwd, check=True, env={**os.environ, **(env or {})})
 
 
-def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    if len(args) != 1:
-        sys.exit(__doc__)
-    game_dir = Path(args[0]).resolve()
+def read_config(game_dir):
+    """game.json を読む。id が公開先のフォルダ名に使えなければ止まる。"""
     cfg_path = game_dir / "game.json"
     if not cfg_path.exists():
         sys.exit(f"{cfg_path} がありません")
@@ -94,6 +95,42 @@ def main(argv):
     gid = cfg.get("id", "")
     if not gid or gid.startswith(("_", ".")) or "/" in gid or gid in {"assets", "works", "news", "about", "articles", "contact", "privacy", "docs"}:
         sys.exit(f"game.json の id（{gid!r}）は公開先のフォルダ名に使えません")
+    return cfg
+
+
+def place_built(built, gid):
+    """書き出し済みのものを <id>/ に置く。外部の部品が作ったものなので、ただのファイルとしてだけ扱う。"""
+    for name in ("index.html", "version.json"):
+        if not (built / name).is_file():
+            sys.exit(f"{built} に {name} がありません（書き出しに失敗しています）")
+    for p in built.rglob("*"):
+        if p.is_symlink() or p.name == ".git":
+            sys.exit(f"{str(p.relative_to(built))!r} は置けません（リンクや .git は届けません）")
+    out = ROOT / gid
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(built, out)
+    print(f"  → {gid}/ に置きました", flush=True)
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    parser.add_argument("game")
+    parser.add_argument("--test", action="store_true")
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--no-place", action="store_true")
+    where.add_argument("--out")
+    where.add_argument("--built")
+    args = parser.parse_args(argv)
+    game_dir = Path(args.game).resolve()
+    cfg = read_config(game_dir)
+    gid = cfg["id"]
+    if args.built:
+        place_built(Path(args.built).resolve(), gid)
+        return
+    out = Path(args.out).resolve() if args.out else ROOT / gid
+    if args.out and out.exists():
+        sys.exit(f"{out} はもうあります（新しいフォルダを指定してください）")
     if bool(cfg.get("build")) == bool(cfg.get("files")):
         sys.exit("game.json には build と files のどちらか一方を書きます")
 
@@ -101,7 +138,7 @@ def main(argv):
     check_name(game_dir, cfg)
     if cfg.get("install"):
         run(cfg["install"], game_dir)
-    if "--test" in argv and cfg.get("test"):
+    if args.test and cfg.get("test"):
         run(cfg["test"], game_dir)
     if cfg.get("build"):
         run(cfg["build"], game_dir, cfg.get("env"))
@@ -112,11 +149,10 @@ def main(argv):
         for name in cfg["files"]:
             if not (game_dir / name).exists():
                 sys.exit(f"{name} がありません（game.json の files を確かめてください）")
-    if "--no-place" in argv:
+    if args.no_place:
         print("  → 書き出しまで確かめました（置いていません）", flush=True)
         return
 
-    out = ROOT / gid
     if out.exists():
         shutil.rmtree(out)
     if cfg.get("build"):
@@ -130,7 +166,7 @@ def main(argv):
             else:
                 shutil.copy2(p, out / name)
     version = stamp_version(out, gid)
-    print(f"  → {gid}/ に置きました（版 {version}）", flush=True)
+    print(f"  → {args.out or gid}/ に置きました（版 {version}）", flush=True)
 
 
 if __name__ == "__main__":

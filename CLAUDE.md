@@ -20,6 +20,7 @@
 ## 公開のしかた
 - ゲーム：各ゲームのリポジトリの `main` に入ると、そのリポジトリの `.github/workflows/deliver.yml` が、ここの `.github/workflows/deliver-game.yml`（`_tools/deliver_game.py`）を呼ぶ。テスト → 書き出し → このリポジトリの `<id>/` にコミット、まで自動で行い、そのコミットを GitHub Pages が公開する
   - 書き込みには鍵を使う：このリポジトリの Deploy key（書き込みあり）と、各ゲームのリポジトリの秘密の値 `SITE_DEPLOY_KEY`。新しいゲームのリポジトリにも `SITE_DEPLOY_KEY` を登録する（shinji の作業）
+  - 鍵を使うのは `deliver-game.yml` の2段目（`deliver`）だけ。ゲームのコードと外部の部品（npm など）が動く1段目（`build`）には、鍵を書かない
   - 書き出し方はゲームのリポジトリ直下の `game.json`。書き方は `_tools/deliver_game.py` の先頭
   - 表示名がゲーム・作品一覧・紹介ページで食い違っていると、配達のときに警告が出る
 - マシマシ打の API（api.shinpoyo.com）は、shinpoyo/mashimashida の `deploy-worker.yml` が Cloudflare に公開する

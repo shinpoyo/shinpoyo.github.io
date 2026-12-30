@@ -2,6 +2,10 @@
 # ゲームのリポジトリの main に入ると、テストして書き出し、ビルド済みのファイルだけをこのサイトの <id>/ にコミットする。
 # コミットされると GitHub Pages が https://shinpoyo.com/<id>/ に公開し、check-published.yml が本番を確かめる。
 #
+# 2段に分けてある。外部の部品（npm など）に悪いものが混ざっても、鍵を取られたり、ほかのページを書き換えられたりしないため。
+#   build   … ゲームをテストして書き出す。ゲームのコードと外部の部品が動くので、ここには鍵を書かない（書くと読めるようになる）
+#   deliver … 書き出したものを <id>/ に置いてコミットする。鍵を持つので、ゲームのコードも外部の部品も動かさない
+#
 # ゲームのリポジトリには、直下に game.json と、次のような .github/workflows/deliver.yml を置く：
 #   on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 #   jobs:
@@ -26,39 +30,20 @@ on:
 permissions:
   contents: read
 
+# 同じゲームの配達は、2段まとめて1回ずつ、順番に。ゲーム側の deliver.yml に同じ名前を書くと、互いに待ち合って止まる。
+concurrency:
+  group: deliver-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
-  deliver:
+  build:
     runs-on: ubuntu-latest
-    concurrency:
-      group: deliver-${{ github.repository }}
-      cancel-in-progress: false
     steps:
       - name: ゲームのリポジトリを取ってくる
         uses: actions/checkout@v4
         with:
           path: game
-      - name: 鍵があるか
-        id: key
-        env:
-          KEY: ${{ secrets.SITE_DEPLOY_KEY }}
-          DELIVER: ${{ inputs.deliver }}
-        run: |
-          if [ "$DELIVER" = "true" ] && [ -z "$KEY" ]; then
-            echo "::warning::SITE_DEPLOY_KEY が登録されていないので、サイトには届けません（テストと書き出しだけ確かめます）"
-            echo "deliver=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deliver=$DELIVER" >> "$GITHUB_OUTPUT"
-          fi
-      - name: サイトを取ってくる（鍵あり）
-        if: steps.key.outputs.deliver == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: shinpoyo/shinpoyo.github.io
-          ref: main
-          path: site
-          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
       - name: サイトを取ってくる（読むだけ）
-        if: steps.key.outputs.deliver != 'true'
         uses: actions/checkout@v4
         with:
           repository: shinpoyo/shinpoyo.github.io
@@ -72,15 +57,62 @@ jobs:
           bun-version: 1.4.2
       - name: テストして書き出す
         env:
-          NO_PLACE: ${{ steps.key.outputs.deliver != 'true' && '--no-place' || '' }}
-        run: python3 site/_tools/deliver_game.py game --test $NO_PLACE
+          WHERE: ${{ inputs.deliver && '--out built' || '--no-place' }}
+        run: python3 site/_tools/deliver_game.py game --test $WHERE
+      - name: 書き出したものを次の段に渡す
+        if: inputs.deliver
+        uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: built
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deliver:
+    needs: build
+    if: inputs.deliver
+    runs-on: ubuntu-latest
+    steps:
+      - name: 鍵があるか
+        id: key
+        env:
+          KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SITE_DEPLOY_KEY が登録されていないので、サイトには届けません（テストと書き出しだけ確かめました）"
+          fi
+      - name: ゲームの game.json を取ってくる
+        if: steps.key.outputs.found
+        uses: actions/checkout@v4
+        with:
+          path: game
+          sparse-checkout: game.json
+          sparse-checkout-cone-mode: false
+      - name: サイトを取ってくる（鍵あり）
+        if: steps.key.outputs.found
+        uses: actions/checkout@v4
+        with:
+          repository: shinpoyo/shinpoyo.github.io
+          ref: main
+          path: site
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+      - name: 書き出したものを受け取る
+        if: steps.key.outputs.found
+        uses: actions/download-artifact@v8
+        with:
+          name: built
+          path: built
       - name: 変わっていたらサイトにコミット
-        if: steps.key.outputs.deliver == 'true'
+        if: steps.key.outputs.found
         working-directory: site
         env:
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
+          python3 _tools/deliver_game.py ../game --built ../built
           ID="$(python3 -c 'import json;print(json.load(open("../game/game.json"))["id"])')"
           git add -A -- "$ID"
           if git diff --cached --quiet; then
